@@ -1,0 +1,1622 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>秩父撮影補助アプリ</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{--bg:#0b1220;--panel:#131c2e;--panel2:#1a2740;--ink:#eef2f8;--sub:#9fb0c7;--amber:#f5a623;--amber2:#ffb93e;--red:#ff5a5a;--blue:#4da3ff;--orange:#ff8a3d;--yellow:#ffd93d;--green:#3ddc84;--line:#2a3a57}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;overscroll-behavior:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;padding:10px 14px;background:var(--panel2);cursor:pointer;font-weight:700}
+button:active{transform:scale(.98)}
+button.primary{background:var(--amber);color:#1a1200}
+button.ghost{background:rgba(19,28,46,.88);border:1px solid var(--line)}
+button.danger{background:#3a1d24;color:#ff9a9a}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#0e1626;padding:10px 12px}
+textarea{min-height:76px;resize:vertical}
+label{display:block;font-size:13px;color:var(--sub);margin:12px 0 5px;font-weight:700}
+#map{position:fixed;inset:0}
+.maplibregl-ctrl-attrib{font-size:10px}
+#topbar{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;display:flex;gap:8px;z-index:20;pointer-events:none}
+#topbar>*{pointer-events:auto}
+#topbar .spacer{flex:1}
+.chip{border-radius:999px;padding:10px 12px;white-space:nowrap;background:rgba(11,18,32,.9);border:1px solid var(--line);font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.chip.on{background:var(--amber);color:#1a1200;border-color:var(--amber)}
+#sunLayer{position:fixed;inset:0;pointer-events:none;z-index:15;overflow:hidden}
+.sunBadge{position:absolute;transform:translate(-50%,-50%);min-width:26px;height:26px;padding:0 5px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#10131a;border:2px solid rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.sunBadge.summer{background:var(--red);color:#fff}.sunBadge.winter{background:var(--blue);color:#fff}
+.sunBadge.custom{background:var(--orange)}.sunBadge.moment{background:var(--yellow);min-width:34px;height:34px;font-size:12px}
+#sunCenter{position:absolute;width:14px;height:14px;border-radius:50%;border:3px solid #fff;background:var(--amber);transform:translate(-50%,-50%);box-shadow:0 0 0 2px rgba(0,0,0,.4)}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:25;background:rgba(13,20,36,.97);border-top:1px solid var(--line);border-radius:20px 20px 0 0;max-height:62dvh;display:flex;flex-direction:column;box-shadow:0 -8px 30px rgba(0,0,0,.5);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+#sheetHandle{padding:10px 0 2px;text-align:center;cursor:pointer}
+#sheetHandle i{display:inline-block;width:44px;height:5px;border-radius:99px;background:#3b4d6e}
+#sheetBody{overflow-y:auto;padding:6px 16px 18px}
+#sheet.min{max-height:118px}
+h2{font-size:19px;margin:6px 0 4px}h3{font-size:15px;margin:18px 0 6px;color:var(--amber2)}
+.muted{color:var(--sub);font-size:13px;line-height:1.6}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.bigNav{width:100%;min-height:60px;font-size:18px;border-radius:16px;background:linear-gradient(180deg,var(--amber2),var(--amber));color:#1a1200;box-shadow:0 6px 20px rgba(245,166,35,.35)}
+.spotItem,.trainItem{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);margin:8px 0;padding:12px}
+.spotItem img{width:56px;height:56px;object-fit:cover;border-radius:10px;background:#0e1626}
+.spotItem .t{font-weight:800}.spotItem .s,.trainItem .s{color:var(--sub);font-size:12px;margin-top:2px}
+.count{font-variant-numeric:tabular-nums;font-weight:900;color:var(--amber2)}
+.kv{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0}
+.kv div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.kv b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.kv span{font-size:11px;color:var(--sub)}
+.code{font-size:44px;letter-spacing:.18em;font-weight:900;text-align:center;color:var(--amber2);margin:10px 0;font-variant-numeric:tabular-nums}
+#gate,#modal{position:fixed;inset:0;z-index:60;background:rgba(5,9,17,.92);display:none;align-items:center;justify-content:center;padding:18px}
+#gate{background:#050911;z-index:90}
+body:not(.authed) #map,body:not(.authed) #gmapFrame,body:not(.authed) #sunLayer,body:not(.authed) #topbar,body:not(.authed) #sheet,body:not(.authed) #alertBanner,body:not(.authed) #navBanner{visibility:hidden!important}
+#gateMsg{min-height:1.6em;color:#ff9a9a;font-weight:700}
+#gateBtn:disabled{opacity:.55;cursor:wait}
+#gate.show,#modal.show{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px;width:min(560px,100%);max-height:88dvh;overflow-y:auto}
+#navBanner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 66px);left:10px;right:10px;z-index:22;background:rgba(11,18,32,.94);border:1px solid var(--amber);border-radius:16px;padding:12px 14px;display:none}
+#navBanner.show{display:block}
+#navBanner b{font-size:17px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(130px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:70;background:#fff;color:#111;border-radius:999px;padding:11px 18px;font-weight:800;display:none;box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:92vw;text-align:center}
+.pin{width:34px;height:34px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:var(--amber);border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.5);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.pin i{transform:rotate(45deg);font-style:normal;font-size:15px}
+.pin.sel{background:#ff5a5a}
+.trainPin{background:#12233f;border:2px solid var(--amber);color:#fff;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:900;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.myDot{width:18px;height:18px;border-radius:50%;background:#2f7bff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,123,255,.3)}
+pre{background:#0a101d;border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;font-size:11px;max-height:260px;white-space:pre-wrap;word-break:break-all}
+.seg{display:flex;background:#0e1626;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;background:transparent;min-height:40px}
+.seg button.on{background:var(--amber);color:#1a1200}
+#gmapFrame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:5;display:none}
+.bigPass{background:linear-gradient(180deg,#1d2c47,#14213a);border:2px solid var(--amber);border-radius:18px;padding:16px;text-align:center;margin:12px 0}
+.bigPass .time{font-size:52px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+.bigPass .verdict{font-size:22px;font-weight:900;margin-top:6px}
+.ok{color:var(--green)}.ng{color:var(--red)}
+.shadeBtn{width:100%;min-height:56px;font-size:17px;background:#274b73;color:#fff;border:1px solid #4da3ff}
+a.chip{text-decoration:none;color:var(--ink);display:inline-flex;align-items:center}
+.panelBox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:900;color:#14100a;vertical-align:middle}
+.badge.front{background:var(--green)}.badge.halfFront{background:#a8e063}.badge.side{background:var(--yellow)}
+.badge.halfBack{background:var(--orange);color:#fff}.badge.back{background:var(--red);color:#fff}.badge.night{background:#5b6b84;color:#fff}
+.alertBox{border-radius:16px;padding:16px;margin:12px 0;border:2px solid var(--line);background:var(--panel)}
+.alertBox.normal{border-color:var(--green)}.alertBox.delay{border-color:var(--orange)}.alertBox.cancel{border-color:var(--red)}
+.alertBox.error{border-color:#5b6b84}
+#alertBanner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 118px);left:10px;right:10px;z-index:21;border-radius:14px;padding:12px 14px;font-weight:800;display:none;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+#alertBanner.show{display:block}#alertBanner.delay{background:#5a3410;border:2px solid var(--orange);color:#ffe2c4}
+#alertBanner.cancel{background:#5a1620;border:2px solid var(--red);color:#ffd7d7}
+#alarmBanner{position:fixed;top:calc(env(safe-area-inset-top,0px) + 70px);left:10px;right:10px;z-index:80;background:#fff3d6;color:#241a00;border:3px solid var(--amber);border-radius:18px;padding:16px;display:none;text-align:center;box-shadow:0 10px 34px rgba(0,0,0,.55)}
+#alarmBanner.show{display:block}#alarmBanner b{font-size:20px;display:block}
+.planRow,.memoItem{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.planRow.warn{border-color:var(--orange)}.planRow.late{border-color:var(--red)}
+.smallBtn{min-height:40px;padding:8px 10px;font-size:13px}
+@media(max-width:640px){#topbar{flex-wrap:wrap;gap:5px}.chip{font-size:12px;padding:7px 8px;min-height:38px}#alertBanner{top:calc(env(safe-area-inset-top,0px) + 132px)}}
+@media(min-width:900px){#sheet{left:auto;width:460px;right:14px;bottom:14px;border-radius:20px;border:1px solid var(--line);max-height:calc(100dvh - 110px)}#topbar{right:490px}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<iframe id="gmapFrame" title="Googleマップ" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+<div id="sunLayer"></div>
+<div id="topbar">
+  <button class="chip" id="btnSpots">📍 撮影地</button>
+  <button class="chip" id="btnTrains">🚃 列車</button>
+  <a class="chip" href="https://soutripo.github.io/titibu-zaisen/" target="_blank" rel="noopener">📡 在線モニター</a>
+  <button class="chip" id="btnAlerts">運行情報</button>
+  <button class="chip" id="btnPair">📱 2台</button>
+  <button class="chip" id="btnPlan">🗓 行程</button>
+  <button class="chip" id="btnMemos">📝 メモ</button>
+  <div class="spacer"></div>
+  <button class="chip" id="btnSun">☀️ 太陽</button>
+  <button class="chip" id="btnLayer">航空写真</button>
+  <button class="chip" id="btnSettings" aria-label="設定">⚙️</button>
+</div>
+<div id="alertBanner" role="alert"></div>
+<div id="alarmBanner" role="alert"><b id="alarmTitle">列車接近</b><div id="alarmBody" style="margin:6px 0 12px"></div>
+<button class="primary" id="alarmDismiss" style="width:100%">止める</button></div>
+<div id="navBanner"><b id="navStep">案内中</b><div class="muted" id="navSub"></div>
+<div class="row" style="margin-top:8px"><button id="navVoice">🔊 音声ON</button><button id="navStop" class="danger">案内を終了</button></div></div>
+
+<section id="sheet">
+  <div id="sheetHandle"><i></i></div>
+  <div id="sheetBody"></div>
+</section>
+
+<div id="gate" class="show"><div class="card">
+  <h2>秩父撮影補助アプリ</h2>
+  <p class="muted">仲間5人で共有する撮影地・列車・2台連携のアプリです。共通パスワードを入力してください。サーバーで照合し、正しい場合だけ入れます（同じタブのセッション内は再入力不要）。</p>
+  <label>共通パスワード</label>
+  <input id="gatePass" type="password" autocomplete="current-password" placeholder="パスワード">
+  <label>あなたの名前（撮影地に表示）</label>
+  <input id="gateName" placeholder="例：かず">
+  <p class="muted" id="gateMsg" role="alert" aria-live="polite"></p>
+  <button class="primary" id="gateBtn" style="width:100%">はじめる</button>
+</div></div>
+
+<div id="modal"><div class="card" id="modalCard"></div></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ===== 設定（GitHub Pages公開時はここを書き換える） ===== */
+const GAS_URL = "https://script.google.com/macros/s/AKfycbw0yLAISHWhfKgiPYtcVrs_9dUXdnirT-UOo4lTRKpjt54M94CYB1_OF2qXqvG1_s7-/exec";
+const EMBED_KEY = "";
+/* ===================================================== */
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem("chichibu_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("chichibu_"+k,JSON.stringify(v))}catch(e){}}};
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",3200)}
+function safePhoto(v){return (typeof v==="string"&&/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v))?v:""}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function fmtClock(d){return d?new Date(d).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}):"--:--"}
+function fmtDur(sec){if(sec==null||!isFinite(sec))return "--";sec=Math.max(0,Math.round(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return h?h+"時間"+m+"分":(m?m+"分"+String(s).padStart(2,"0")+"秒":s+"秒")}
+function hav(a,b){const R=6371000,t=x=>x*Math.PI/180;const dLa=t(b.lat-a.lat),dLo=t(b.lng-a.lng);const h=Math.sin(dLa/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function todayStr(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function bearingDeg(a,b){const t=x=>x*Math.PI/180;const y=Math.sin(t(b.lng-a.lng))*Math.cos(t(b.lat));
+  const x=Math.cos(t(a.lat))*Math.sin(t(b.lat))-Math.sin(t(a.lat))*Math.cos(t(b.lat))*Math.cos(t(b.lng-a.lng));
+  return (Math.atan2(y,x)*180/Math.PI+360)%360}
+function dirName(az){return ["北","北東","東","南東","南","南西","西","北西"][Math.round(((az%360)+360)%360/45)%8]}
+
+/* 秩父鉄道 主要駅（列車位置推定用・概略座標） */
+const STATIONS=[
+["羽生",36.1725,139.5319],["新郷",36.1600,139.4960],["武州荒木",36.1490,139.4520],["熊谷",36.1413,139.3898],
+["上熊谷",36.1320,139.3720],["石原",36.1240,139.3520],["ひろせ野鳥の森",36.1170,139.3250],["大麻生",36.1110,139.3020],
+["明戸",36.1090,139.2820],["武川",36.1135,139.2645],["永田",36.1180,139.2420],["ふかや花園",36.1230,139.2220],
+["小前田",36.1200,139.2050],["桜沢",36.1180,139.1960],["寄居",36.1168,139.1935],["波久礼",36.1080,139.1550],
+["樋口",36.1030,139.1320],["野上",36.0980,139.1180],["長瀞",36.0938,139.1115],["上長瀞",36.0770,139.1020],
+["親鼻",36.0660,139.0950],["皆野",36.0550,139.0950],["和銅黒谷",36.0461,139.1017],["大野原",36.0200,139.0950],
+["秩父",35.9908,139.0847],["御花畑",35.9890,139.0820],["影森",35.9690,139.0720],["浦山口",35.9590,139.0450],
+["武州中川",35.9490,139.0200],["武州日野",35.9400,139.0000],["白久",35.9380,138.9880],["三峰口",35.9360,138.9780]
+].map(a=>({name:a[0],lat:a[1],lng:a[2]}));
+const stationByName=n=>STATIONS.find(s=>s.name===n);
+(function(){let acc=0;const raw=[0];for(let i=1;i<STATIONS.length;i++){acc+=hav(STATIONS[i-1],STATIONS[i]);raw.push(acc)}
+STATIONS.forEach((st,i)=>st.km=+(raw[i]/acc*71.7).toFixed(1))})();
+
+try{localStorage.removeItem("chichibu_password")}catch(e){}
+let password="", authed=false, member=LS.get("member","");
+const SS={get(){try{return sessionStorage.getItem("chichibu_password_session")||""}catch(e){return ""}},set(v){try{sessionStorage.setItem("chichibu_password_session",v)}catch(e){}},clear(){try{sessionStorage.removeItem("chichibu_password_session")}catch(e){}}};
+let spots=[], trains=[], selectedId=null, myPos=null, view="spots";
+let sunOn=LS.get("sunOn",true), sunDate=LS.get("sunDate",""), sunTime=LS.get("sunTime","");
+let pair=LS.get("pair",{role:"",mainToken:"",subToken:"",code:""});
+let pairState=null, nav=null, layerMode="std";
+let mapSource=LS.get("mapSource","gsi"), mapType=LS.get("mapType","roadmap");
+let trainParams=Object.assign({accel:2.0,decel:2.5,vmax:85,limit:45},LS.get("trainParams",{}));
+let voiceCfg=Object.assign({on:false,trainId:"",leadMin:5,intervalMin:5,station:true},LS.get("voiceCfg",{}));
+let memos=[];
+let alertsState={status:"idle",items:[],level:"",statusText:"",fetchedAt:0,error:""};
+let alertNotify=LS.get("alertNotify",true), lastAlertHash=LS.get("lastAlertHash","");
+let alarmCfg=Object.assign({on:false,leadMin:5},LS.get("alarmCfg",{}));
+let mountainAlt=LS.get("mountainAlt",8);
+let plan=Object.assign({date:"",startTime:"",mode:"driving",fromCurrent:true,items:[]},LS.get("plan",{}));
+if(!plan.date)plan.date=todayStr();
+if(!plan.startTime){const n=new Date();plan.startTime=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0")}
+if(!Array.isArray(plan.items))plan.items=[];
+
+/* ===== GAS / ローカル データ層 ===== */
+async function gas(action,extra){
+  const res=await fetch(GAS_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(Object.assign({password,action,embedKey:EMBED_KEY},extra||{}))});
+  let j=null;try{j=await res.json()}catch(e){}
+  if(!j)throw new Error("サーバーから正しい応答がありませんでした（HTTP "+res.status+"）");
+  if(!j.ok){const err=new Error(j.error||"GASエラー");err.gasError=j.error||"";throw err}
+  return j;
+}
+async function verifyPassword(candidate){
+  if(!GAS_URL)throw new Error("GAS_URLが設定されていないため、パスワードを照合できません");
+  const prev=password;password=candidate;
+  try{await gas("listSpots");return true}
+  catch(e){password=prev;throw e}
+}
+function localPairDb(){return LS.get("pairDb",{})}
+function saveLocalPairDb(db){LS.set("pairDb",db)}
+const api={
+  async listSpots(){return GAS_URL?(await gas("listSpots")).spots:LS.get("spots",[])},
+  async saveSpot(spot){if(GAS_URL)return (await gas("saveSpot",{spot})).spot;const a=LS.get("spots",[]);const i=a.findIndex(s=>s.id===spot.id);if(i>=0)a[i]=spot;else a.push(spot);LS.set("spots",a);return spot},
+  async deleteSpot(id){if(GAS_URL)return gas("deleteSpot",{id});LS.set("spots",LS.get("spots",[]).filter(s=>s.id!==id))},
+  async listTrains(){return GAS_URL?(await gas("listTrains")).trains:LS.get("trains",[])},
+  async saveTrains(t){if(GAS_URL)return gas("saveTrains",{trains:t});LS.set("trains",t)},
+  async listMemos(){return GAS_URL?(await gas("listMemos")).memos:LS.get("memos",[])},
+  async saveMemo(memo){if(GAS_URL)return (await gas("saveMemo",{memo})).memo;const a=LS.get("memos",[]);const i=a.findIndex(m=>m.id===memo.id);if(i>=0)a[i]=memo;else a.push(memo);LS.set("memos",a);return memo},
+  async deleteMemo(id){if(GAS_URL)return gas("deleteMemo",{id});LS.set("memos",LS.get("memos",[]).filter(m=>m.id!==id))},
+  async createPairing(){if(GAS_URL)return gas("createPairing");
+    const code=Array.from({length:6},()=>"ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.floor(Math.random()*31)]).join("");
+    const subToken=uid()+uid();const db=localPairDb();db[code]={subToken,mainToken:"",claimed:false,dest:null,lat:null,lng:null,mode:"driving",updated:0};saveLocalPairDb(db);
+    return{code,subToken}},
+  async claimPairing(code){if(GAS_URL)return gas("claimPairing",{code});
+    const db=localPairDb();const p=db[code];if(!p)throw new Error("そのコードが見つかりません");
+    p.mainToken=uid()+uid();p.claimed=true;saveLocalPairDb(db);return{mainToken:p.mainToken}},
+  async publishPair(mainToken,dest,lat,lng,mode){if(GAS_URL)return gas("publishPair",{mainToken,dest,lat,lng,mode});
+    const db=localPairDb();const p=Object.values(db).find(x=>x.mainToken===mainToken);if(!p)throw new Error("ペアリングが切れています");
+    Object.assign(p,{dest,lat,lng,mode,updated:Date.now()});saveLocalPairDb(db);return{ok:true}},
+  async getPairState(token){if(GAS_URL)return gas("getPairState",{token,subToken:token,mainToken:token});
+    const db=localPairDb();const p=Object.values(db).find(x=>x.subToken===token||x.mainToken===token);
+    if(!p)return{found:false};return{found:true,claimed:!!p.claimed,dest:p.dest,lat:p.lat,lng:p.lng,mode:p.mode,updated:p.updated}},
+  async unpair(token){if(GAS_URL)return gas("unpair",{token,subToken:token,mainToken:token});
+    const db=localPairDb();for(const k in db)if(db[k].subToken===token||db[k].mainToken===token)delete db[k];saveLocalPairDb(db);return{ok:true}}
+};
+
+/* ===== 地図（国土地理院タイル・日本語／航空写真） ===== */
+const HAS_MAP=typeof maplibregl!=="undefined";
+const map=HAS_MAP?new maplibregl.Map({container:"map",center:[139.10,36.02],zoom:11,bearing:0,pitch:0,
+  style:{version:8,sources:{
+    std:{type:"raster",tiles:["https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png"],tileSize:256,attribution:"国土地理院"},
+    photo:{type:"raster",tiles:["https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg"],tileSize:256,attribution:"国土地理院"}
+  },layers:[{id:"std",type:"raster",source:"std"},{id:"photo",type:"raster",source:"photo",layout:{visibility:"none"}}]},
+  attributionControl:{compact:true}}):{on(){},project:()=>({x:innerWidth/2,y:innerHeight/2}),getCenter:()=>({lat:36.02,lng:139.10}),getZoom:()=>11,getBearing:()=>0,flyTo(){},setLayoutProperty(){},getSource:()=>null};
+if(HAS_MAP){map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"right");map.touchZoomRotate.enableRotation()}
+else{document.getElementById("map").innerHTML="<p style='padding:90px 20px;color:#9fb0c7'>地図ライブラリを読み込めませんでした。通信環境を確認して再読み込みしてください（撮影地・列車・2台使いは下の画面で使えます）。</p>"}
+
+map.on("load",()=>{
+  map.addSource("route",{type:"geojson",data:{type:"Feature",geometry:{type:"LineString",coordinates:[]}}});
+  map.addLayer({id:"route",type:"line",source:"route",paint:{"line-color":"#f5a623","line-width":6,"line-opacity":.9}});
+  map.addSource("rail",{type:"geojson",data:{type:"Feature",geometry:{type:"LineString",coordinates:STATIONS.map(s=>[s.lng,s.lat])}}});
+  map.addLayer({id:"rail",type:"line",source:"rail",paint:{"line-color":"#7fb2ff","line-width":2,"line-dasharray":[2,2],"line-opacity":.7}});
+  drawPins();drawSun();applyMapChoice();
+});
+map.on("move",drawSun);map.on("rotate",drawSun);map.on("zoom",drawSun);
+let pressTimer=null;
+map.on("contextmenu",e=>openSpotForm({lat:e.lngLat.lat,lng:e.lngLat.lng}));
+map.on("touchstart",e=>{if(e.points.length!==1)return;pressTimer=setTimeout(()=>openSpotForm({lat:e.lngLat.lat,lng:e.lngLat.lng}),650)});
+map.on("touchend",()=>clearTimeout(pressTimer));
+map.on("touchmove",()=>clearTimeout(pressTimer));
+
+function applyMapChoice(){
+  const frame=$("#gmapFrame");
+  const useGoogle=mapSource==="google"&&EMBED_KEY;
+  if(mapSource==="google"&&!EMBED_KEY)toast("Googleマップ表示にはEmbed APIキー（EMBED_KEY）が必要です。地理院地図で表示しています");
+  if(useGoogle){
+    const c=selectedSpot()||map.getCenter();
+    frame.src="https://www.google.com/maps/embed/v1/view?key="+encodeURIComponent(EMBED_KEY)+
+      "&center="+c.lat+","+c.lng+"&zoom=14&maptype="+(mapType==="satellite"?"satellite":"roadmap");
+    frame.style.display="block";
+  }else frame.style.display="none";
+  layerMode=mapType==="satellite"?"photo":"std";
+  if(HAS_MAP&&map.getLayer&&map.getLayer("std")){
+    map.setLayoutProperty("std","visibility",layerMode==="std"?"visible":"none");
+    map.setLayoutProperty("photo","visibility",layerMode==="photo"?"visible":"none");
+  }
+  $("#btnLayer").textContent=(mapSource==="google"?"Google":"地理院")+"・"+(mapType==="satellite"?"航空写真":"地図");
+}
+$("#btnLayer").onclick=()=>{view="mapchoice";render()};
+
+/* ===== 撮影地ピン ===== */
+let pinMarkers=[];
+function selectedSpot(){return spots.find(s=>s.id===selectedId)||null}
+function drawPins(){
+  if(!HAS_MAP)return;
+  pinMarkers.forEach(m=>m.remove());pinMarkers=[];
+  spots.forEach(s=>{
+    const el=document.createElement("div");el.className="pin"+(s.id===selectedId?" sel":"");el.innerHTML="<i>📷</i>";el.title=s.name;
+    el.onclick=ev=>{ev.stopPropagation();selectSpot(s.id,true)};
+    pinMarkers.push(new maplibregl.Marker({element:el,anchor:"bottom"}).setLngLat([s.lng,s.lat]).addTo(map));
+  });
+}
+function selectSpot(id,fly){
+  selectedId=id;drawPins();
+  const s=selectedSpot();
+  if(s&&fly)map.flyTo({center:[s.lng,s.lat],zoom:Math.max(map.getZoom(),14)});
+  view="spot";render();drawSun();
+}
+function nearestStation(lat,lng){let best=null,bd=1e18;STATIONS.forEach(s=>{const d=hav({lat,lng},s);if(d<bd){bd=d;best=s}});return{station:best,dist:bd}}
+function directionLabel(spot){
+  const st=stationByName(spot.station);if(!st)return spot.direction||"";
+  const dLat=spot.lat-st.lat,dLng=(spot.lng-st.lng)*Math.cos(st.lat*Math.PI/180);
+  const dirs=["北","北東","東","南東","南","南西","西","北西"];
+  const ang=(Math.atan2(dLng,dLat)*180/Math.PI+360)%360;
+  return st.name+"駅から"+dirs[Math.round(ang/45)%8];
+}
+
+function openModal(html){$("#modalCard").innerHTML=html;$("#modal").classList.add("show")}
+function closeModal(){$("#modal").classList.remove("show")}
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
+
+let formPhoto="";
+function openSpotForm(init){
+  const s=init&&init.id?init:null;
+  const lat=s?s.lat:init.lat,lng=s?s.lng:init.lng;
+  const near=nearestStation(lat,lng);
+  formPhoto=s?safePhoto(s.photo):"";
+  openModal(`<h2>${s?"撮影地を編集":"撮影地を追加"}</h2>
+  <p class="muted">緯度 ${lat.toFixed(6)} / 経度 ${lng.toFixed(6)}</p>
+  <label>名前 *</label><input id="fName" value="${esc(s?s.name:"")}" placeholder="例：和銅黒谷カーブ">
+  <label>メモ（レンズ・光線・注意点など）</label><textarea id="fMemo" placeholder="例：70-200mm、下り順光は午前">${esc(s?s.memo:"")}</textarea>
+  <label>写真</label><input id="fPhoto" type="file" accept="image/*">
+  <div id="fPhotoPrev">${formPhoto?`<img src="${formPhoto}" style="width:100%;border-radius:12px;margin-top:8px" alt="撮影地の写真">`:""}</div>
+  <label>最寄り駅</label><select id="fStation">${STATIONS.map(st=>`<option ${st.name===((s&&s.station)||near.station.name)?"selected":""}>${st.name}</option>`).join("")}</select>
+  <div class="row"><div><label>方向</label><input id="fDir" value="${esc(s?s.direction:"")}" placeholder="例：駅から北東"></div>
+  <div><label>徒歩（分）</label><input id="fWalk" type="number" min="0" value="${s?s.walkMin??"":Math.max(1,Math.round(near.dist/75))}"></div></div>
+  <label>狙う方向（カメラを向ける方角・順光／逆光判定用）</label>
+  <select id="fAim"><option value="">自動（撮影地から線路への方向で推定）</option>
+  ${[0,45,90,135,180,225,270,315].map(d=>`<option value="${d}" ${s&&s.aimAz!=null&&+s.aimAz===d?"selected":""}>${dirName(d)}（${d}°）</option>`).join("")}</select>
+  <div class="row" style="margin-top:18px"><button onclick="closeModal()">キャンセル</button>
+  <button class="primary" id="fSave">保存して共有</button></div>
+  ${s?`<button class="danger" id="fDelete" style="width:100%;margin-top:8px">この撮影地を削除</button>`:""}`);
+  $("#fPhoto").onchange=e=>{
+    const f=e.target.files[0];if(!f)return;
+    const img=new Image();img.onload=()=>{
+      const scale=Math.min(1,720/img.width);const c=document.createElement("canvas");
+      c.width=img.width*scale;c.height=img.height*scale;c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      formPhoto=c.toDataURL("image/jpeg",.68);
+      $("#fPhotoPrev").innerHTML=`<img src="${formPhoto}" style="width:100%;border-radius:12px;margin-top:8px" alt="撮影地の写真">`;
+      URL.revokeObjectURL(img.src);
+    };img.src=URL.createObjectURL(f);
+  };
+  $("#fSave").onclick=async()=>{
+    const name=$("#fName").value.trim();if(!name){toast("名前を入れてください");return}
+    const spot={id:s?s.id:uid(),name,memo:$("#fMemo").value.trim(),photo:formPhoto,lat,lng,
+      station:$("#fStation").value,direction:$("#fDir").value.trim(),
+      aimAz:$("#fAim").value===""?null:+$("#fAim").value,
+      walkMin:Number($("#fWalk").value)||null,owner:member||"名無し",updated:Date.now()};
+    try{const saved=await api.saveSpot(spot);
+      const i=spots.findIndex(x=>x.id===spot.id);if(i>=0)spots[i]=saved||spot;else spots.push(saved||spot);
+      closeModal();selectSpot(spot.id,true);toast("保存しました（5人で共有）");
+    }catch(err){toast("保存失敗："+err.message)}
+  };
+  const del=$("#fDelete");if(del)del.onclick=async()=>{
+    if(del.dataset.armed!=="1"){del.dataset.armed="1";del.textContent="本当に削除する（もう一度タップ）";return}
+    try{await api.deleteSpot(s.id);spots=spots.filter(x=>x.id!==s.id);selectedId=null;closeModal();drawPins();view="spots";render()}catch(err){toast(err.message)}
+  };
+}
+
+/* ===== 太陽バッジ ===== */
+function sunPos(date,lat,lng){
+  const rad=Math.PI/180,dayMs=86400000;
+  const d=(date.getTime()/dayMs-10957.5);
+  const g=(357.529+0.98560028*d)*rad,q=(280.459+0.98564736*d)%360;
+  const L=(q+1.915*Math.sin(g)+0.020*Math.sin(2*g))*rad,e=23.439*rad;
+  const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),dec=Math.asin(Math.sin(e)*Math.sin(L));
+  const gmst=(18.697374558+24.06570982441908*d)%24;
+  let ha=((gmst+lng/15)%24)*15*rad-ra;
+  ha=((ha+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+  const la=lat*rad;
+  const alt=Math.asin(Math.sin(dec)*Math.sin(la)+Math.cos(dec)*Math.cos(la)*Math.cos(ha));
+  let az=Math.atan2(Math.sin(ha),Math.cos(ha)*Math.sin(la)-Math.tan(dec)*Math.cos(la))+Math.PI;
+  return{az:(az/rad+360)%360,alt:alt/rad};
+}
+function sunBadgesFor(center){
+  const out=[];const y=new Date().getFullYear();
+  const mk=(date,cls,label)=>{const p=sunPos(date,center.lat,center.lng);if(p.alt>-1)out.push({az:p.az,alt:p.alt,cls,label})};
+  for(let h=5;h<=19;h++)mk(new Date(y,5,21,h,0),"summer",h+"時");
+  for(let h=7;h<=17;h++)mk(new Date(y,11,21,h,0),"winter",h+"時");
+  if(sunDate){const[y2,m2,d2]=sunDate.split("-").map(Number);for(let h=5;h<=19;h++)mk(new Date(y2,m2-1,d2,h,0),"custom",h+"時")}
+  if(sunTime){const dt=new Date(sunTime);mk(dt,"moment",dt.getHours()+":"+String(dt.getMinutes()).padStart(2,"0"))}
+  return out;
+}
+function drawSun(){
+  const layer=$("#sunLayer");layer.innerHTML="";
+  $("#btnSun").classList.toggle("on",sunOn);
+  if(!sunOn)return;
+  const s=selectedSpot();
+  const center=s?{lat:s.lat,lng:s.lng}:{lat:map.getCenter().lat,lng:map.getCenter().lng};
+  const c=map.project([center.lng,center.lat]);
+  const bearing=map.getBearing();
+  const dot=document.createElement("div");dot.id="sunCenter";dot.style.left=c.x+"px";dot.style.top=c.y+"px";layer.appendChild(dot);
+  sunBadgesFor(center).forEach(b=>{
+    const r=Math.min(132,Math.max(46,132-b.alt*1.15));
+    const a=(b.az-bearing-90)*Math.PI/180;
+    const el=document.createElement("div");el.className="sunBadge "+b.cls;el.textContent=b.label;
+    el.style.left=(c.x+Math.cos(a)*r)+"px";el.style.top=(c.y+Math.sin(a)*r)+"px";
+    el.title="方位"+Math.round(b.az)+"° 高度"+Math.round(b.alt)+"°";
+    layer.appendChild(el);
+  });
+}
+
+/* ===== 列車（手入力 / CSV・推定位置・カウントダウン） ===== */
+function parseTimeToday(hm,base){
+  if(!hm)return null;const m=String(hm).match(/(\d{1,2}):(\d{2})/);if(!m)return null;
+  const d=base?new Date(base):new Date();d.setHours(+m[1],+m[2],0,0);return d;
+}
+function lineFraction(point){
+  let best=0,bd=1e18,acc=0;const segs=[];
+  for(let i=0;i<STATIONS.length-1;i++){const len=hav(STATIONS[i],STATIONS[i+1]);segs.push(len);acc+=len}
+  let run=0;
+  for(let i=0;i<STATIONS.length-1;i++){
+    const a=STATIONS[i],b=STATIONS[i+1];
+    const kx=Math.cos(a.lat*Math.PI/180);
+    const ax=0,ay=0,bx=(b.lng-a.lng)*kx,by=b.lat-a.lat,px=(point.lng-a.lng)*kx,py=point.lat-a.lat;
+    const t=Math.max(0,Math.min(1,(px*bx+py*by)/((bx*bx+by*by)||1)));
+    const q={lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t};
+    const d=hav(point,q);
+    if(d<bd){bd=d;best=(run+segs[i]*t)/acc}
+    run+=segs[i];
+  }
+  return best;
+}
+function stationFraction(name){const s=stationByName(name);return s?lineFraction(s):0}
+function trainTimes(t,spot,base){
+  const dep=parseTimeToday(t.dep,base),arr=parseTimeToday(t.arr,base);if(!dep||!arr)return null;
+  let end=arr;if(end<=dep)end=new Date(end.getTime()+86400000);
+  let pass=null;
+  if(t.pass)pass=parseTimeToday(t.pass,base);
+  else if(spot){
+    const f0=stationFraction(t.from),f1=stationFraction(t.to),fs=lineFraction(spot);
+    const ratio=(f1-f0)?(fs-f0)/(f1-f0):0;
+    if(ratio>=-0.05&&ratio<=1.05)pass=new Date(dep.getTime()+(end-dep)*Math.max(0,Math.min(1,ratio)));
+  }
+  return{dep,arr:end,pass};
+}
+function profileFraction(u,distM,durSec){
+  // 台形速度プロファイル: 加速→巡航(最高速度/制限速度)→減速 を正規化して距離割合を返す
+  if(u<=0)return 0;if(u>=1)return 1;
+  const vmax=Math.min(trainParams.vmax,trainParams.limit>0?Math.max(trainParams.limit,trainParams.vmax*0.6):trainParams.vmax)/3.6;
+  const a=Math.max(.2,trainParams.accel),d=Math.max(.2,trainParams.decel);
+  let ta=vmax/a,td=vmax/d;
+  const tCruiseMin=durSec*0.15;
+  if(ta+td>durSec-tCruiseMin){const k=(durSec-tCruiseMin)/(ta+td);ta*=k;td*=k}
+  const tc=durSec-ta-td;
+  const distAt=t=>{
+    if(t<ta)return .5*(t/ta)*(t/ta)*ta;
+    if(t<ta+tc)return .5*ta+(t-ta);
+    const r=(t-ta-tc)/td;return .5*ta+tc+(r-.5*r*r)*td;
+  };
+  return distAt(u*durSec)/distAt(durSec);
+}
+function trainSchedule(t){
+  // 始発〜終着の所要時間を駅間距離で配分し、各駅の推定時刻を作る（停車20秒想定）
+  const tm=trainTimes(t,null);if(!tm)return null;
+  const i0=STATIONS.findIndex(s=>s.name===t.from),i1=STATIONS.findIndex(s=>s.name===t.to);
+  if(i0<0||i1<0||i0===i1)return null;
+  const idx=[];for(let i=i0;i!==i1;i+=Math.sign(i1-i0))idx.push(i);idx.push(i1);
+  const totalKm=Math.abs(STATIONS[i1].km-STATIONS[i0].km)||1;
+  const dwell=20000,runMs=(tm.arr-tm.dep)-dwell*Math.max(0,idx.length-2);
+  let cursor=tm.dep.getTime();const stops=[{station:STATIONS[i0],time:new Date(cursor)}];
+  for(let k=1;k<idx.length;k++){
+    const segKm=Math.abs(STATIONS[idx[k]].km-STATIONS[idx[k-1]].km);
+    cursor+=runMs*(segKm/totalKm);
+    stops.push({station:STATIONS[idx[k]],time:new Date(cursor)});
+    if(k<idx.length-1)cursor+=dwell;
+  }
+  return{tm,stops,idx};
+}
+function trainPosition(t,now){
+  const sch=trainSchedule(t);if(!sch)return null;
+  const{tm,stops}=sch;
+  if(now<tm.dep||now>tm.arr)return null;
+  for(let k=1;k<stops.length;k++){
+    const a=stops[k-1],b=stops[k];
+    if(now<=b.time){
+      const dur=(b.time-a.time)/1000;if(dur<=0)return Object.assign({},b.station,{km:b.station.km,section:a.station.name+"→"+b.station.name});
+      const distM=Math.abs(b.station.km-a.station.km)*1000;
+      const f=profileFraction((now-a.time)/1000/dur,distM,dur);
+      return{lat:a.station.lat+(b.station.lat-a.station.lat)*f,
+             lng:a.station.lng+(b.station.lng-a.station.lng)*f,
+             km:+(a.station.km+(b.station.km-a.station.km)*f).toFixed(1),
+             section:a.station.name+"→"+b.station.name,speedKmh:Math.round(Math.min(trainParams.vmax,trainParams.limit||trainParams.vmax)*Math.sin(Math.PI*Math.min(1,Math.max(0,(now-a.time)/1000/dur)))**0.5)};
+    }
+  }
+  const last=stops[stops.length-1].station;return{lat:last.lat,lng:last.lng,km:last.km,section:last.name+"到着"};
+}
+let trainMarkers=[];
+function drawTrains(){
+  if(!HAS_MAP)return;
+  trainMarkers.forEach(m=>m.remove());trainMarkers=[];
+  const now=new Date();
+  trains.forEach(t=>{
+    const p=trainPosition(t,now);if(!p)return;
+    const el=document.createElement("div");el.className="trainPin";el.textContent="🚃 "+t.no+(p.km!=null?" "+p.km+"km":"");
+    trainMarkers.push(new maplibregl.Marker({element:el}).setLngLat([p.lng,p.lat]).addTo(map));
+  });
+}
+function nextTrains(spot){
+  const now=new Date();
+  return trains.map(t=>({t,tm:trainTimes(t,spot)})).filter(x=>x.tm&&x.tm.pass&&x.tm.pass>new Date(now-60000))
+    .sort((a,b)=>a.tm.pass-b.tm.pass);
+}
+function openTrainForm(t){
+  const stOpts=sel=>STATIONS.map(s=>`<option ${s.name===sel?"selected":""}>${s.name}</option>`).join("");
+  openModal(`<h2>${t?"列車を編集":"列車を追加"}</h2>
+  <label>列車番号・名前 *</label><input id="tNo" value="${esc(t?t.no:"")}" placeholder="例：7305レ / 急行秩父路">
+  <label>方向</label><select id="tDir"><option ${t&&t.dir==="下り"?"selected":""}>下り</option><option ${t&&t.dir==="上り"?"selected":""}>上り</option></select>
+  <div class="row"><div><label>始発駅</label><select id="tFrom">${stOpts(t?t.from:"羽生")}</select></div>
+  <div><label>発時刻</label><input id="tDep" type="time" value="${esc(t?t.dep:"")}"></div></div>
+  <div class="row"><div><label>終着駅</label><select id="tTo">${stOpts(t?t.to:"三峰口")}</select></div>
+  <div><label>着時刻</label><input id="tArr" type="time" value="${esc(t?t.arr:"")}"></div></div>
+  <label>撮影地通過時刻（任意・空欄なら距離から推定）</label><input id="tPass" type="time" value="${esc(t?t.pass||"":"")}">
+  <div class="row" style="margin-top:18px"><button onclick="closeModal()">キャンセル</button>
+  <button class="primary" id="tSave">保存</button></div>
+  ${t?`<button class="danger" id="tDelete" style="width:100%;margin-top:8px">削除</button>`:""}`);
+  $("#tSave").onclick=async()=>{
+    const no=$("#tNo").value.trim(),dep=$("#tDep").value,arr=$("#tArr").value;
+    if(!no||!dep||!arr){toast("列番と発着時刻を入れてください");return}
+    const nt={id:t?t.id:uid(),no,dir:$("#tDir").value,from:$("#tFrom").value,dep,to:$("#tTo").value,arr,pass:$("#tPass").value};
+    trains=t?trains.map(x=>x.id===t.id?nt:x):trains.concat(nt);
+    try{await api.saveTrains(trains);closeModal();view="trains";render();drawTrains();toast("時刻表を保存しました")}
+    catch(e){toast("保存失敗："+e.message)}
+  };
+  const del=$("#tDelete");if(del)del.onclick=async()=>{trains=trains.filter(x=>x.id!==t.id);await api.saveTrains(trains);closeModal();render();drawTrains()};
+}
+function importCsv(text){
+  const lines=text.trim().split(/\r?\n/).filter(Boolean);let added=0;
+  lines.forEach(line=>{
+    const c=line.split(/[,\t]/).map(x=>x.trim());
+    if(c.length<6||/列番|列車/.test(c[0]))return;
+    const[no,dir,from,dep,to,arr,pass]=c;
+    if(!stationByName(from)||!stationByName(to))return;
+    trains.push({id:uid(),no,dir:dir||"下り",from,dep,to,arr,pass:pass||""});added++;
+  });
+  return added;
+}
+
+/* ===== ナビ：メインはGoogleマップ（渋滞反映）／補助はOSRM ===== */
+function googleNavUrl(spot,mode){
+  return "https://www.google.com/maps/dir/?api=1&destination="+spot.lat+","+spot.lng+
+    "&travelmode="+(mode==="walking"?"walking":"driving")+"&dir_action=navigate";
+}
+async function osrmRoute(from,to,mode){
+  const base=mode==="walking"?"https://routing.openstreetmap.de/routed-foot/route/v1/driving/"
+                              :"https://routing.openstreetmap.de/routed-car/route/v1/driving/";
+  const url=base+from.lng+","+from.lat+";"+to.lng+","+to.lat+"?overview=full&geometries=geojson&steps=true";
+  const j=await (await fetch(url)).json();
+  if(!j.routes||!j.routes[0])throw new Error("経路が見つかりません");
+  return j.routes[0];
+}
+function maneuverText(step){
+  const m=step.maneuver||{};const name=step.name?"「"+step.name+"」":"";
+  const map2={depart:"出発",arrive:"到着",turn:"曲がる",continue:"直進","new name":"直進",merge:"合流",fork:"分岐","end of road":"突き当たり",roundabout:"ロータリー"};
+  const mod={left:"左へ",right:"右へ","slight left":"やや左へ","slight right":"やや右へ","sharp left":"鋭く左へ","sharp right":"鋭く右へ",straight:"直進",uturn:"Uターン"};
+  return (mod[m.modifier]||map2[m.type]||"進む")+name;
+}
+async function startOsrmNav(spot,mode){
+  if(!myPos){toast("現在地を取得しています…");await locateOnce();if(!myPos){toast("現在地が取れませんでした");return}}
+  try{
+    const route=await osrmRoute(myPos,spot,mode);
+    nav={spot,mode,route,stepIdx:0,voice:true,lastReroute:0,spoken:""};
+    drawRoute(route);$("#navBanner").classList.add("show");updateNavBanner(true);
+    toast("アプリ内ナビ開始（補助）");
+  }catch(e){toast("経路取得失敗："+e.message)}
+}
+function drawRoute(route){
+  const src=map.getSource("route");if(src)src.setData({type:"Feature",geometry:route.geometry});
+}
+function updateNavBanner(force){
+  if(!nav)return;
+  const steps=nav.route.legs[0].steps;
+  let idx=steps.length-1;
+  for(let i=0;i<steps.length;i++){
+    const loc=steps[i].maneuver.location;
+    if(myPos&&hav(myPos,{lat:loc[1],lng:loc[0]})>35){idx=i;break}
+  }
+  nav.stepIdx=idx;
+  const step=steps[idx];
+  const dist=myPos?hav(myPos,{lat:step.maneuver.location[1],lng:step.maneuver.location[0]}):step.distance;
+  const remain=steps.slice(idx).reduce((a,s)=>a+s.distance,0);
+  const eta=new Date(Date.now()+nav.route.duration*1000*(remain/(nav.route.distance||1)));
+  $("#navStep").textContent=(dist<1000?Math.round(dist)+"m先 ":"")+" "+maneuverText(step);
+  $("#navSub").textContent="残り "+(remain<1000?Math.round(remain)+"m":(remain/1000).toFixed(1)+"km")+"・到着見込み "+fmtClock(eta)+"・"+(nav.mode==="walking"?"徒歩":"車");
+  const say=maneuverText(step);
+  if(nav.voice&&dist<180&&nav.spoken!==idx+say){
+    nav.spoken=idx+say;
+    try{const u=new SpeechSynthesisUtterance(Math.round(dist)+"メートル先、"+say);u.lang="ja-JP";speechSynthesis.speak(u)}catch(e){}
+  }
+  if(myPos&&Date.now()-nav.lastReroute>20000){
+    const coords=nav.route.geometry.coordinates;
+    let md=1e18;coords.forEach(c=>{md=Math.min(md,hav(myPos,{lat:c[1],lng:c[0]}))});
+    if(md>70){nav.lastReroute=Date.now();osrmRoute(myPos,nav.spot,nav.mode).then(r=>{nav.route=r;drawRoute(r);updateNavBanner()}).catch(()=>{})}
+  }
+}
+$("#navStop").onclick=()=>{nav=null;$("#navBanner").classList.remove("show");const s=map.getSource("route");if(s)s.setData({type:"Feature",geometry:{type:"LineString",coordinates:[]}});try{speechSynthesis.cancel()}catch(e){}};
+$("#navVoice").onclick=e=>{if(nav){nav.voice=!nav.voice;e.target.textContent=nav.voice?"🔊 音声ON":"🔇 音声OFF"}};
+
+/* ===== 位置情報 ===== */
+let myMarker=null,watchId=null;
+function locateOnce(){
+  return new Promise(res=>{
+    if(!navigator.geolocation)return res(null);
+    navigator.geolocation.getCurrentPosition(p=>{setMyPos(p);res(myPos)},()=>res(null),{enableHighAccuracy:true,timeout:8000});
+  });
+}
+function setMyPos(p){
+  myPos={lat:p.coords.latitude,lng:p.coords.longitude};
+  if(!HAS_MAP){}
+  else if(!myMarker){const el=document.createElement("div");el.className="myDot";myMarker=new maplibregl.Marker({element:el}).setLngLat([myPos.lng,myPos.lat]).addTo(map)}
+  else myMarker.setLngLat([myPos.lng,myPos.lat]);
+  if(nav)updateNavBanner();
+  maybePublish();
+}
+function startWatch(){
+  if(watchId!=null||!navigator.geolocation)return;
+  watchId=navigator.geolocation.watchPosition(setMyPos,()=>{},{enableHighAccuracy:true,maximumAge:5000});
+}
+
+/* ===== 2台使いペアリング（6文字コード） ===== */
+let lastPublish=0,currentDest=null,currentMode="driving";
+async function maybePublish(force){
+  if(pair.role!=="main"||!pair.mainToken||!currentDest)return;
+  if(!force&&Date.now()-lastPublish<10000)return;
+  lastPublish=Date.now();
+  try{await api.publishPair(pair.mainToken,currentDest,myPos?myPos.lat:null,myPos?myPos.lng:null,currentMode)}catch(e){}
+}
+async function pollPair(){
+  const token=pair.role==="sub"?pair.subToken:pair.mainToken;
+  if(!token)return;
+  try{
+    pairState=await api.getPairState(token);
+    if(view==="pair")renderPairState();
+    if(pair.role==="sub"&&pairState&&pairState.found&&pairState.dest&&pairState.dest.id!==selectedId){
+      const exists=spots.find(s=>s.id===pairState.dest.id);
+      if(!exists&&isFinite(+pairState.dest.lat)&&isFinite(+pairState.dest.lng))spots.push(Object.assign({},pairState.dest,{lat:+pairState.dest.lat,lng:+pairState.dest.lng,photo:safePhoto(pairState.dest.photo)}));
+      selectedId=pairState.dest.id;drawPins();drawSun();
+    }
+  }catch(e){}
+}
+setInterval(pollPair,5000);
+setInterval(()=>maybePublish(),10000);
+
+/* ===== 遅延・運休アラート（GAS getAlerts・公式サイト取得） ===== */
+const OFFICIAL_URL="https://www.chichibu-railway.co.jp/";
+function updateAlertUi(){
+  const chip=$("#btnAlerts"),banner=$("#alertBanner");if(!chip)return;
+  const a=alertsState;
+  chip.textContent=a.status==="loading"?"運行情報…":
+    a.level==="cancel"?"⛔ 運休あり":a.level==="delay"?"⚠️ 遅延あり":
+    (a.status==="ok"&&a.level==="normal")?"✅ 運行情報":"運行情報";
+  chip.classList.toggle("on",view==="alerts");
+  if(a.level==="delay"||a.level==="cancel"){
+    banner.className="show "+a.level;
+    banner.textContent=(a.level==="cancel"?"⛔ 運休・見合わせ情報：":"⚠️ 遅延情報：")+(a.statusText||"詳細は運行情報画面へ")+"（タップで詳細）";
+  }else{banner.className="";banner.textContent=""}
+}
+$("#alertBanner").onclick=()=>{view="alerts";render()};
+async function fetchAlerts(){
+  if(!GAS_URL){
+    alertsState={status:"unconfigured",items:[],level:"",statusText:"",fetchedAt:0,
+      error:"GAS未設定のため、公式サイトの運行情報を取得できません"};
+    updateAlertUi();if(view==="alerts")renderAlerts();return;
+  }
+  if(alertsState.status==="loading")return;
+  alertsState=Object.assign({},alertsState,{status:"loading"});updateAlertUi();
+  try{
+    const j=await gas("getAlerts");
+    const items=Array.isArray(j.alerts)?j.alerts:[];
+    alertsState={status:"ok",items,level:j.level||(items.length?"info":"normal"),
+      statusText:j.statusText||(items[0]?(items[0].body||items[0].title||""):""),
+      fetchedAt:j.fetchedAt||Date.now(),error:""};
+    const hash=alertsState.level+"|"+alertsState.statusText;
+    if((alertsState.level==="delay"||alertsState.level==="cancel")&&hash!==lastAlertHash){
+      toast(alertsState.level==="cancel"?"⛔ 運休・見合わせ情報があります":"⚠️ 遅延情報があります");
+      if(alertNotify&&lastAlertHash){try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}beepAlarm(2)}
+    }
+    lastAlertHash=hash;LS.set("lastAlertHash",hash);
+  }catch(e){
+    alertsState={status:"error",items:[],level:"",statusText:"",fetchedAt:Date.now(),
+      error:"取得できませんでした："+e.message};
+  }
+  updateAlertUi();if(view==="alerts")renderAlerts();
+}
+function renderAlerts(){
+  $("#btnAlerts").classList.add("on");
+  const a=alertsState;
+  let body="";
+  if(a.status==="loading"||a.status==="idle")body=`<div class="alertBox"><b>公式サイトの運行情報を取得中…</b></div>`;
+  else if(a.status==="ok"&&a.level==="normal")
+    body=`<div class="alertBox normal"><b style="color:var(--green)">✅ 平常運転</b>
+      <p>${esc(a.statusText||"平常通り運転しています。")}</p>
+      <p class="muted">公式サイト取得：${fmtClock(a.fetchedAt)}（GASで5分キャッシュ）</p></div>`;
+  else if(a.status==="ok"&&(a.level==="delay"||a.level==="cancel"||a.items.length))
+    body=`<div class="alertBox ${a.level==="cancel"?"cancel":"delay"}">
+      <b style="font-size:18px">${a.level==="cancel"?"⛔ 運休・見合わせ":"⚠️ 遅延・運転変更"}</b>
+      ${a.items.length?a.items.map(it=>`<p><b>${esc(it.title||"運行情報")}</b><br>${esc(it.body||"")}</p>`).join(""):`<p>${esc(a.statusText)}</p>`}
+      <p class="muted">公式サイト取得：${fmtClock(a.fetchedAt)}（GASで5分キャッシュ）。列車の推定位置・通過時刻には遅延は反映されません。</p></div>`;
+  else
+    body=`<div class="alertBox error"><b>運行情報を取得できません</b>
+      <p class="muted">${esc(a.error||"不明なエラー")}</p>
+      <p class="muted">推測で「平常」とは表示しません。公式サイトで確認してください。${GAS_URL?"":"GASを設定すると、ここに公式サイトの運行情報が自動表示されます（設定画面の手順）。"}</p></div>`;
+  $("#sheetBody").innerHTML=`<h2>遅延・運休アラート</h2>
+  <p class="muted">秩父鉄道公式サイトの運行情報をGAS経由で取得します（5分キャッシュ・5分ごとに自動更新）。</p>
+  ${body}
+  <div class="row"><button class="primary" id="alertRefresh">今すぐ更新</button>
+  <a href="${OFFICIAL_URL}" target="_blank" rel="noopener"><button style="width:100%">公式サイトを開く</button></a></div>
+  <label>新しい遅延・運休の知らせ方</label>
+  <div class="seg"><button class="${alertNotify?"on":""}" onclick="setAlertNotify(true)">🔔 音・振動で知らせる</button>
+  <button class="${!alertNotify?"on":""}" onclick="setAlertNotify(false)">画面表示のみ</button></div>
+  <a href="https://soutripo.github.io/titibu-zaisen/" target="_blank" rel="noopener"><button class="shadeBtn" style="margin-top:12px">📡 在線モニターで列車の現在位置を見る</button></a>`;
+  $("#alertRefresh").onclick=()=>fetchAlerts();
+}
+function setAlertNotify(v){alertNotify=v;LS.set("alertNotify",v);if(v){ensureAudio();beepAlarm(1)}render()}
+
+/* ===== 順光・逆光判定 ===== */
+function nearestTrackPoint(point){
+  let best=null,bd=1e18;
+  for(let i=0;i<STATIONS.length-1;i++){
+    const a=STATIONS[i],b=STATIONS[i+1],kx=Math.cos(a.lat*Math.PI/180);
+    const bx=(b.lng-a.lng)*kx,by=b.lat-a.lat,px=(point.lng-a.lng)*kx,py=point.lat-a.lat;
+    const t=Math.max(0,Math.min(1,(px*bx+py*by)/((bx*bx+by*by)||1)));
+    const q={lat:a.lat+(b.lat-a.lat)*t,lng:a.lng+(b.lng-a.lng)*t};
+    const d=hav(point,q);
+    if(d<bd){bd=d;best=Object.assign({},q,{dist:d,segBearing:bearingDeg(a,b)})}
+  }
+  return best;
+}
+function aimAzimuth(spot){
+  if(spot.aimAz!=null&&isFinite(+spot.aimAz))return{az:+spot.aimAz,auto:false};
+  const np=nearestTrackPoint(spot);
+  if(np.dist<15)return{az:(np.segBearing+90)%360,auto:true,dist:np.dist};
+  return{az:bearingDeg(spot,np),auto:true,dist:np.dist};
+}
+function lightJudgment(spot,date){
+  const aim=aimAzimuth(spot),sun=sunPos(date,spot.lat,spot.lng);
+  if(sun.alt<=0)return{label:"夜間",cls:"night",sun,aim,sep:null};
+  let sep=Math.abs(((sun.az-aim.az)%360+360)%360);if(sep>180)sep=360-sep;
+  const label=sep>=150?"順光":sep>=115?"半順光":sep>=65?"サイド光":sep>=30?"半逆光":"逆光";
+  const cls=sep>=150?"front":sep>=115?"halfFront":sep>=65?"side":sep>=30?"halfBack":"back";
+  return{label,cls,sun,aim,sep};
+}
+function lightBadge(spot,date){
+  const j=lightJudgment(spot,date);
+  return `<span class="badge ${j.cls}" title="太陽方位${Math.round(j.sun.az)}°・高度${Math.round(j.sun.alt)}°">☀️ ${j.label}</span>`;
+}
+function lightPanelHtml(spot){
+  const now=new Date(),jNow=lightJudgment(spot,now),nx=nextTrains(spot)[0];
+  const jPass=nx?lightJudgment(spot,nx.tm.pass):null;
+  return `<div class="panelBox"><h3 style="margin-top:0">☀️ 順光・逆光判定</h3>
+  <div class="kv" style="grid-template-columns:1fr 1fr">
+    <div><span>現在 ${fmtClock(now)}</span><b style="font-size:17px">${lightBadge(spot,now)}</b>
+    <span>太陽 ${dirName(jNow.sun.az)}${Math.round(jNow.sun.az)}°・高度${Math.round(jNow.sun.alt)}°</span></div>
+    <div><span>${nx?"次列車 "+esc(nx.t.no)+" 通過 "+fmtClock(nx.tm.pass):"次列車"}</span>
+    <b style="font-size:17px">${nx?lightBadge(spot,nx.tm.pass):"未登録"}</b>
+    <span>${jPass?"太陽 "+dirName(jPass.sun.az)+Math.round(jPass.sun.az)+"°・高度"+Math.round(jPass.sun.alt)+"°":"時刻表に列車を登録"}</span></div>
+  </div>
+  <label>狙う方向（カメラを向ける方角）— 現在：${dirName(jNow.aim.az)} ${Math.round(jNow.aim.az)}°${jNow.aim.auto?"（線路への方向から推定）":"（手動設定）"}</label>
+  <select id="aimSelect"><option value="">自動（撮影地から線路への方向で推定）</option>
+  ${[0,45,90,135,180,225,270,315].map(d=>`<option value="${d}" ${spot.aimAz!=null&&+spot.aimAz===d?"selected":""}>${dirName(d)}（${d}°）</option>`).join("")}</select>
+  <p class="muted">太陽がカメラの背後にあるほど順光、狙う方向の正面にあるほど逆光として判定します。列車の前面・側面どちらを狙うかで変わる場合は、狙う方向を手動で合わせてください。</p></div>`;
+}
+
+/* ===== 山影（太陽高度からの簡易推定＋ShadeMap連携） ===== */
+function mountainTimes(spot,base){
+  const day=base?new Date(base):new Date();day.setHours(0,0,0,0);
+  let sunrise=null,sunset=null,out=null,inn=null,prev=null;
+  for(let m=0;m<=1440;m+=2){
+    const t=new Date(day.getTime()+m*60000),alt=sunPos(t,spot.lat,spot.lng).alt;
+    if(prev){
+      const cross=(th)=>prev.alt<th&&alt>=th?t:(prev.alt>=th&&alt<th?t:null);
+      const up0=prev.alt<0&&alt>=0?t:null,down0=prev.alt>=0&&alt<0?t:null;
+      if(up0&&!sunrise)sunrise=up0;if(down0)sunset=down0;
+      if(prev.alt<mountainAlt&&alt>=mountainAlt&&!out)out=t;
+      if(prev.alt>=mountainAlt&&alt<mountainAlt)inn=t;
+    }
+    prev={t,alt};
+  }
+  return{sunrise,sunset,out,inn};
+}
+function mountainHtml(spot){
+  const base=sunDate?new Date(sunDate+"T12:00:00"):new Date();
+  const mt=mountainTimes(spot,base),now=new Date(),alt=sunPos(now,spot.lat,spot.lng).alt;
+  const state=alt<=0?"夜間（日の出前・日没後）":
+    alt<mountainAlt?"山影に入っている可能性が高い（推定）":
+    alt<mountainAlt+5?"山影が残っている可能性がある（推定）":
+    "日が当たっている可能性が高い（推定）";
+  return `<div class="panelBox"><h3 style="margin-top:0">⛰️ 山影の目安（推定）</h3>
+  <p><b>${state}</b><span class="muted">　現在の太陽高度 ${Math.round(alt)}°</span></p>
+  <div class="kv">
+    <div><span>日の出</span><b style="font-size:16px">${fmtClock(mt.sunrise)}</b></div>
+    <div><span>山影から出る目安</span><b style="font-size:16px">${fmtClock(mt.out)}</b></div>
+    <div><span>山影に入る目安</span><b style="font-size:16px">${fmtClock(mt.inn)}</b></div>
+  </div>
+  <p class="muted">日没 ${fmtClock(mt.sunset)}・対象日 ${todayStr(base)}。地形データは使わず、太陽高度が下の基準を下回る時間帯を「山影に入りやすい」として推定しています。実際の影は地形で大きく変わるため、正確な確認はShadeMapで。</p>
+  <label>山影の基準（太陽高度・谷が深いほど大きく）</label>
+  <select id="mountainAltSel">${[5,8,12].map(v=>`<option value="${v}" ${mountainAlt===v?"selected":""}>${v}°</option>`).join("")}</select>
+  <a href="${shadeUrl(spot)}" target="_blank" rel="noopener"><button class="shadeBtn" style="margin-top:10px">🌤️ ShadeMapで実際の影を確認</button></a></div>`;
+}
+function attachSpotPanels(spot){
+  const aim=$("#aimSelect");
+  if(aim)aim.onchange=async()=>{
+    spot.aimAz=aim.value===""?null:+aim.value;
+    try{await api.saveSpot(spot);toast("狙う方向を保存しました")}catch(e){toast("保存失敗："+e.message)}
+    render();drawSun();
+  };
+  const ma=$("#mountainAltSel");
+  if(ma)ma.onchange=()=>{mountainAlt=+ma.value;LS.set("mountainAlt",mountainAlt);render()};
+  const lead=$("#alarmLead");
+  if(lead)lead.onchange=()=>{alarmCfg.leadMin=Math.max(0,+lead.value||0);LS.set("alarmCfg",alarmCfg);toast("接近アラームを通過"+alarmCfg.leadMin+"分前に設定")};
+}
+
+/* ===== 列車接近アラーム ===== */
+let audioCtx=null;
+let alarmFired=new Set(LS.get("alarmFired",[]));
+function ensureAudio(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    audioCtx=audioCtx||new AC();
+    if(audioCtx.state==="suspended")audioCtx.resume();
+  }catch(e){}
+}
+function beepAlarm(times){
+  ensureAudio();if(!audioCtx)return;
+  try{
+    for(let i=0;i<(times||3);i++){
+      const t0=audioCtx.currentTime+i*0.45;
+      [880,1174].forEach((f,k)=>{
+        const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+        o.frequency.value=f;o.type="sine";
+        g.gain.setValueAtTime(0.0001,t0+k*0.18);
+        g.gain.exponentialRampToValueAtTime(0.35,t0+k*0.18+0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001,t0+k*0.18+0.16);
+        o.connect(g);g.connect(audioCtx.destination);o.start(t0+k*0.18);o.stop(t0+k*0.18+0.2);
+      });
+    }
+  }catch(e){}
+}
+function fireAlarm(title,body){
+  $("#alarmTitle").textContent=title;$("#alarmBody").textContent=body;
+  $("#alarmBanner").classList.add("show");
+  try{navigator.vibrate&&navigator.vibrate([300,150,300,150,600])}catch(e){}
+  beepAlarm(3);
+}
+$("#alarmDismiss").onclick=()=>{
+  $("#alarmBanner").classList.remove("show");
+  try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}
+};
+function setAlarm(v){
+  alarmCfg.on=v;LS.set("alarmCfg",alarmCfg);
+  if(v){ensureAudio();beepAlarm(1);toast("接近アラームON（選択中の撮影地・通過"+alarmCfg.leadMin+"分前）")}
+  else{$("#alarmBanner").classList.remove("show");toast("接近アラームOFF")}
+  render();
+}
+function alarmPanelHtml(spot){
+  const nx=nextTrains(spot)[0];
+  return `<div class="panelBox"><h3 style="margin-top:0">🔔 列車接近アラーム</h3>
+  <p class="muted">この撮影地で列車通過の指定分前に、音・振動・画面表示で知らせます。${nx?"次は "+esc(nx.t.no)+" "+fmtClock(nx.tm.pass)+" 通過見込み。":"次の列車が未登録です。"}</p>
+  <div class="row"><div><label>通過の何分前</label><input id="alarmLead" type="number" min="0" max="60" value="${alarmCfg.leadMin}"></div>
+  <div><label>テスト</label><button style="width:100%" onclick="fireAlarm('🔔 テスト','音・振動・画面表示のテストです')">鳴らしてみる</button></div></div>
+  <div class="seg" style="margin-top:10px"><button class="${alarmCfg.on?"on":""}" onclick="setAlarm(true)">🔔 アラームON</button>
+  <button class="${!alarmCfg.on?"on":""}" onclick="setAlarm(false)">OFF</button></div>
+  <p class="muted">このページを開いている間だけ鳴ります。遅延時は実際の通過とずれることがあります。</p></div>`;
+}
+function alarmTick(){
+  if(!alarmCfg.on)return;
+  const spot=selectedSpot();if(!spot)return;
+  nextTrains(spot).forEach(({t,tm})=>{
+    const sec=(tm.pass-Date.now())/1000,lead=alarmCfg.leadMin*60;
+    const key=spot.id+"|"+t.id+"|"+tm.pass.getTime();
+    if(sec<=lead&&sec>-30&&!alarmFired.has(key)){
+      alarmFired.add(key);
+      LS.set("alarmFired",Array.from(alarmFired).slice(-50));
+      fireAlarm("🚃 "+t.no+" が近づいています",
+        "「"+spot.name+"」通過見込み "+fmtClock(tm.pass)+"（あと約"+Math.max(0,Math.ceil(sec/60))+"分）");
+    }
+  });
+}
+
+/* ===== 画面描画 ===== */
+function countdownHtml(spot){
+  const list=nextTrains(spot).slice(0,3);
+  if(!list.length)return `<p class="muted">次の列車が未登録です。「列車」から時刻表を入れてください。</p>`;
+  const now=Date.now();
+  return list.map(({t,tm})=>{
+    const sec=(tm.pass-now)/1000;
+    return `<div class="trainItem" style="cursor:default"><div style="flex:1">
+      <b>🚃 ${esc(t.no)}</b> <span class="muted">${esc(t.dir)} ${esc(t.from)}→${esc(t.to)}</span> ${lightBadge(spot,tm.pass)}
+      <div class="s">撮影地通過 ${fmtClock(tm.pass)}（推定）</div></div>
+      <div class="count" data-count="${tm.pass.getTime()}">${sec>0?"あと"+fmtDur(sec):"通過中"}</div></div>`;
+  }).join("");
+}
+function shadeUrl(spot){
+  const dt=sunTime?new Date(sunTime):new Date();
+  return "https://shademap.app/@"+spot.lat.toFixed(5)+","+spot.lng.toFixed(5)+",16z,"+dt.getTime()+"t,0b,0p,0m";
+}
+function bigPassHtml(spot){
+  const nx=nextTrains(spot)[0];
+  if(!nx)return `<div class="bigPass"><div class="muted">目指す撮影地の通過列車</div><div class="time">--:--</div><div class="muted">時刻表に列車を登録してください</div></div>`;
+  const sec=(nx.tm.pass-Date.now())/1000;
+  return `<div class="bigPass"><div class="muted">🚃 ${esc(nx.t.no)} が「${esc(spot.name)}」を通過（推定）</div>
+  <div class="time">${fmtClock(nx.tm.pass)}</div>
+  <div class="count" data-count="${nx.tm.pass.getTime()}">あと${fmtDur(sec)}</div>
+  <div style="margin-top:8px">通過時の光線 ${lightBadge(spot,nx.tm.pass)}</div>
+  <div class="verdict" id="bigVerdict">今のペースで間に合うか計算中…</div></div>`;
+}
+async function updateBigVerdict(spot){
+  const el=$("#bigVerdict");if(!el)return;
+  const nx=nextTrains(spot)[0];if(!nx)return;
+  if(!myPos){el.textContent="現在地が取れると間に合うか判定します";el.className="verdict";return}
+  let durSec=null,how="";
+  try{const r=await osrmRoute(myPos,spot,currentMode==="walking"?"walking":"driving");durSec=r.duration;how=currentMode==="walking"?"徒歩":"車"}
+  catch(e){durSec=hav(myPos,spot)/8.3;how="直線概算"}
+  const eta=new Date(Date.now()+durSec*1000);
+  const margin=(nx.tm.pass-eta)/1000;
+  if(!el.isConnected)return;
+  el.innerHTML=margin>=0?`✅ 間に合う（余裕 ${fmtDur(margin)}）`:`❌ 間に合わない（${fmtDur(-margin)}遅れ）`;
+  el.className="verdict "+(margin>=0?"ok":"ng");
+  el.title="到着見込み "+fmtClock(eta)+"（"+how+"）";
+  const sub=document.createElement("div");sub.className="muted";
+  sub.textContent="到着見込み "+fmtClock(eta)+"（"+how+"・あと"+fmtDur(durSec)+"）";
+  el.after(sub);
+}
+function trainNowHtml(){
+  const now=new Date();
+  const rows=trains.map(t=>({t,p:trainPosition(t,now)})).filter(x=>x.p);
+  if(!rows.length)return "";
+  return rows.map(({t,p})=>`<div class="trainItem" style="cursor:default"><div style="flex:1">
+    <b>🚃 ${esc(t.no)}</b> <span class="muted">${esc(p.section||"")}</span>
+    <div class="s">現在 ${p.km!=null?p.km+" km地点":""}${p.speedKmh?"・推定速度 約"+p.speedKmh+"km/h":""}</div></div></div>`).join("");
+}
+let voiceMarks={};
+function resetVoiceMarks(){voiceMarks={}}
+function speak(text){
+  try{const u=new SpeechSynthesisUtterance(text);u.lang="ja-JP";u.rate=1.05;speechSynthesis.speak(u)}catch(e){}
+}
+function voiceTick(){
+  if(!voiceCfg.on||!voiceCfg.trainId)return;
+  const t=trains.find(x=>x.id===voiceCfg.trainId);if(!t)return;
+  const now=new Date();const sch=trainSchedule(t);if(!sch)return;
+  const spot=selectedSpot();
+  if(spot){
+    const nx=trainTimes(t,spot);
+    if(nx&&nx.pass){
+      const leadMs=voiceCfg.leadMin*60000;
+      if(now>=new Date(nx.pass-leadMs)&&now<nx.pass&&!voiceMarks.lead){
+        voiceMarks.lead=1;
+        speak(t.no+"は、"+nx.pass.getHours()+"時"+nx.pass.getMinutes()+"分に、"+spot.name+"を通過する見込みです。あと約"+voiceCfg.leadMin+"分です。");
+      }
+    }
+  }
+  sch.stops.forEach((st,i)=>{
+    const key="st"+i;
+    if(now>=st.time&&now<new Date(st.time.getTime()+60000)&&!voiceMarks[key]&&i>0){
+      voiceMarks[key]=1;
+      const p=trainPosition(t,now);
+      speak(t.no+"、"+st.station.name+"を通過しました。現在"+(p&&p.km!=null?p.km+"キロ地点、"+p.section:"")+"です。");
+    }
+  });
+  if(voiceCfg.intervalMin>0){
+    const slot=Math.floor(now.getTime()/(voiceCfg.intervalMin*60000));
+    if(voiceMarks.slot!==slot){
+      const p=trainPosition(t,now);
+      if(p&&voiceMarks.slot!=null){
+        speak(now.getHours()+"時"+now.getMinutes()+"分、"+t.no+"は"+(p.km!=null?p.km+"キロ地点、":"")+p.section+"を走行中です。");
+      }
+      voiceMarks.slot=slot;
+    }
+  }
+}
+function setVoice(v){
+  voiceCfg.on=v;LS.set("voiceCfg",voiceCfg);resetVoiceMarks();
+  if(v){const t=trains.find(x=>x.id===voiceCfg.trainId);
+    speak(t?("音声案内を開始します。"+t.no+"を案内します。"):"音声案内を開始します。列車を選んでください。");}
+  else try{speechSynthesis.cancel()}catch(e){}
+  render();
+}
+function render(){
+  document.querySelectorAll("#topbar .chip").forEach(c=>c.classList.remove("on"));
+  if(view==="spots")renderSpots();
+  else if(view==="spot")renderSpot();
+  else if(view==="trains")renderTrains();
+  else if(view==="pair")renderPair();
+  else if(view==="sun")renderSun();
+  else if(view==="settings")renderSettings();
+  else if(view==="mapchoice")renderMapChoice();
+  else if(view==="alerts")renderAlerts();
+  else if(view==="plan")renderPlan();
+  else if(view==="memos")renderMemos();
+  updateAlertUi();
+}
+function renderSpots(){
+  $("#btnSpots").classList.add("on");
+  $("#sheetBody").innerHTML=`<h2>撮影地（${spots.length}件・5人共有）</h2>
+  <p class="muted">地図を長押し（PCは右クリック）でピンを追加。ピンをタップすると詳細とナビが出ます。</p>
+  ${spots.length?spots.map(s=>`<button class="spotItem" data-spot="${esc(s.id)}">
+    ${safePhoto(s.photo)?`<img src="${safePhoto(s.photo)}" alt="">`:`<span style="font-size:30px">📷</span>`}
+    <span style="flex:1"><span class="t">${esc(s.name)}</span> ${lightBadge(s,new Date())}
+    <span class="s" style="display:block">${esc(directionLabel(s))}・徒歩${Number.isFinite(+s.walkMin)?+s.walkMin:"-"}分・${esc(s.owner||"")}</span></span></button>`).join("")
+  :`<p class="muted">まだ撮影地がありません。地図を長押しして最初のピンを置いてください。</p>`}
+  <button class="primary" style="width:100%" onclick="addSpotAtCenter()">地図の中心にピンを追加</button>`;
+  document.querySelectorAll("[data-spot]").forEach(b=>b.onclick=()=>selectSpot(b.dataset.spot,true));
+}
+function addSpotAtCenter(){const c=map.getCenter();openSpotForm({lat:c.lat,lng:c.lng})}
+function renderSpot(){
+  const s=selectedSpot();if(!s){view="spots";return render()}
+  const paired=pair.role==="main"&&pair.mainToken;
+  $("#sheetBody").innerHTML=`
+  ${safePhoto(s.photo)?`<img src="${safePhoto(s.photo)}" alt="${esc(s.name)}の写真" style="width:100%;max-height:190px;object-fit:cover;border-radius:14px">`:""}
+  <h2>${esc(s.name)}</h2>
+  <p class="muted">${esc(directionLabel(s))}・徒歩${Number.isFinite(+s.walkMin)?+s.walkMin:"-"}分${s.direction?"・"+esc(s.direction):""}・登録：${esc(s.owner||"-")}<br>${s.lat.toFixed(6)}, ${s.lng.toFixed(6)}</p>
+  ${s.memo?`<p>${esc(s.memo)}</p>`:""}
+  <div id="bigPassArea">${bigPassHtml(s)}</div>
+  ${lightPanelHtml(s)}
+  ${mountainHtml(s)}
+  <h3>次の列車（推定位置は地図上に表示中）</h3>
+  <div id="countArea">${countdownHtml(s)}</div>
+  ${alarmPanelHtml(s)}
+  <button class="bigNav" id="btnGoogleNav">🧭 Googleマップでナビを開く（渋滞反映）</button>
+  <p class="muted" style="text-align:center">${paired?"開くと同時に、行先と現在位置がサブ端末へ自動送信されます。":"メイン端末の主ボタンです。2台使いをペアリングするとサブへ自動送信されます。"}</p>
+  <div class="row"><button id="btnOsrmWalk">🚶 アプリ内ナビ（徒歩）</button><button id="btnOsrmCar">🚗 アプリ内ナビ（車）</button></div>
+  <div class="row" style="margin-top:8px"><button id="btnAddPlan">🗓 行程プランに追加</button>
+  <button id="btnAddMemo">📝 この撮影地のメモを書く</button></div>
+  <h3>この撮影地のメモ（5人共有）</h3>
+  <div>${linkedMemosHtml(s)}</div>
+  <div class="row" style="margin-top:8px"><button onclick="openSpotForm(selectedSpot())">編集</button>
+  <button onclick="view='spots';render()">一覧へ</button></div>`;
+  attachSpotPanels(s);
+  $("#btnAddPlan").onclick=()=>addToPlan(s.id);
+  $("#btnAddMemo").onclick=()=>openMemoForm(null,s.id);
+  attachMemoButtons();
+  $("#btnGoogleNav").onclick=async()=>{
+    currentDest=s;currentMode="driving";
+    await locateOnce();await maybePublish(true);startWatch();
+    window.open(googleNavUrl(s,"driving"),"_blank","noopener");
+  };
+  $("#btnOsrmWalk").onclick=()=>{currentDest=s;currentMode="walking";maybePublish(true);startWatch();startOsrmNav(s,"walking")};
+  $("#btnOsrmCar").onclick=()=>{currentDest=s;currentMode="driving";maybePublish(true);startWatch();startOsrmNav(s,"driving")};
+  locateOnce().then(()=>updateBigVerdict(s));
+}
+function renderTrains(){
+  $("#btnTrains").classList.add("on");
+  const s=selectedSpot();
+  $("#sheetBody").innerHTML=`<h2>列車・時刻表</h2>
+  <p class="muted">走行中の列車は地図上に推定位置を表示します。${s?"カウントダウンは「"+esc(s.name)+"」通過基準です。":"撮影地を選ぶと通過カウントダウンが出ます。"}</p>
+  <p class="muted">位置は<b>推定</b>です。時刻表の発着時刻を駅間キロ程で配分し、起動加速度・減速度・最高速度・カーブ/分岐器の制限速度を考慮した台形速度プロファイルで補間しています。実際の遅延・運転整理・停車時間の差は反映されません。パラメータは設定画面で調整できます。</p>
+  <a href="https://soutripo.github.io/titibu-zaisen/" target="_blank" rel="noopener"><button class="shadeBtn">📡 在線モニターを開く（titibu-zaisen）</button></a>
+  <button style="width:100%;margin-top:8px" onclick="view='alerts';render()">${alertsState.level==="cancel"?"⛔ 運休・見合わせ情報を見る":alertsState.level==="delay"?"⚠️ 遅延情報を見る":"遅延・運休アラート（運行情報）を見る"}</button>
+  <div id="trainNow">${trainNowHtml()}</div>
+  <h3>運転中向け音声案内</h3>
+  <label>案内する列車</label>
+  <select id="voiceTrain"><option value="">選択してください</option>
+  ${trains.map(t=>`<option value="${esc(t.id)}" ${voiceCfg.trainId===t.id?"selected":""}>${esc(t.no)}（${esc(t.from)} ${esc(t.dep)}→${esc(t.to)} ${esc(t.arr)}）</option>`).join("")}</select>
+  <div class="row"><div><label>通過の何分前に知らせる</label><input id="voiceLead" type="number" min="0" max="60" value="${voiceCfg.leadMin}"></div>
+  <div><label>位置案内の間隔（分・0で無効）</label><input id="voiceInterval" type="number" min="0" max="60" value="${voiceCfg.intervalMin}"></div></div>
+  <div class="seg" style="margin-top:10px"><button class="${voiceCfg.on?"on":""}" onclick="setVoice(true)">🔊 音声案内ON</button>
+  <button class="${!voiceCfg.on?"on":""}" onclick="setVoice(false)">🔇 OFF</button></div>
+  <p class="muted">駅通過時と、撮影地通過の指定分前、設定間隔ごとに「何時何分に何キロ程・どの区間」を読み上げます。</p>
+  ${s?`<div id="countArea">${countdownHtml(s)}</div>`:""}
+  ${trains.length?trains.slice().sort((a,b)=>a.dep.localeCompare(b.dep)).map(t=>`<button class="trainItem" data-train="${esc(t.id)}">
+    <span style="flex:1"><b>🚃 ${esc(t.no)}</b> <span class="muted">${esc(t.dir)}</span>
+    <span class="s" style="display:block">${esc(t.from)} ${esc(t.dep)} → ${esc(t.to)} ${esc(t.arr)}${t.pass?"・通過 "+esc(t.pass):""}</span></span></button>`).join("")
+  :`<p class="muted">まだ列車がありません。手入力かCSV取り込みで追加してください。</p>`}
+  <div class="row"><button class="primary" onclick="openTrainForm(null)">＋ 手入力で追加</button>
+  <button onclick="document.getElementById('csvFile').click()">CSV取り込み</button></div>
+  <input id="csvFile" type="file" accept=".csv,.txt" style="display:none">
+  <p class="muted">CSV形式：列番,方向,始発駅,発時刻,終着駅,着時刻,通過時刻（任意）<br>例：7305レ,下り,羽生,07:10,三峰口,09:20,</p>
+  <button style="width:100%" onclick="exportCsv()">時刻表CSVを書き出す</button>`;
+  const vt=$("#voiceTrain");if(vt)vt.onchange=()=>{voiceCfg.trainId=vt.value;LS.set("voiceCfg",voiceCfg);resetVoiceMarks()};
+  const vl=$("#voiceLead");if(vl)vl.onchange=()=>{voiceCfg.leadMin=+vl.value||0;LS.set("voiceCfg",voiceCfg)};
+  const vi=$("#voiceInterval");if(vi)vi.onchange=()=>{voiceCfg.intervalMin=+vi.value||0;LS.set("voiceCfg",voiceCfg)};
+  document.querySelectorAll("[data-train]").forEach(b=>b.onclick=()=>openTrainForm(trains.find(x=>x.id===b.dataset.train)));
+  $("#csvFile").onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    const n=importCsv(await f.text());
+    await api.saveTrains(trains);render();drawTrains();toast(n+"件取り込みました");
+  };
+}
+function exportCsv(){
+  const csv="列番,方向,始発駅,発時刻,終着駅,着時刻,通過時刻\n"+trains.map(t=>[t.no,t.dir,t.from,t.dep,t.to,t.arr,t.pass||""].join(",")).join("\n");
+  download("chichibu-trains.csv",csv,"text/csv");
+}
+function download(name,content,type){
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain"}));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function renderPair(){
+  $("#btnPair").classList.add("on");
+  const gasNote=GAS_URL?"":"<p class='muted'>⚠️ GAS未設定のため、この端末内だけの動作です。2台で使うには設定画面の手順でGAS_URLを設定してください。</p>";
+  if(pair.role==="sub"&&pair.subToken){
+    $("#sheetBody").innerHTML=`<h2>補助端末（サブ）</h2>${gasNote}
+    ${pair.code&&!(pairState&&pairState.claimed)?`<p class="muted">この6文字コードをメイン端末の「2台使い」に入力してください（最初に1回だけ）。</p>
+    <div class="code">${esc(pair.code)}</div><p class="muted" style="text-align:center">メインの入力を待っています…</p>`:""}
+    <div id="pairStateArea"><p class="muted">メインの行先を待っています…</p></div>
+    <button class="danger" style="width:100%;margin-top:12px" onclick="doUnpair()">ペアリングを解除</button>`;
+    renderPairState();pollPair();return;
+  }
+  if(pair.role==="main"&&pair.mainToken){
+    $("#sheetBody").innerHTML=`<h2>メイン端末</h2>${gasNote}
+    <p class="muted">ペアリング済みです。撮影地を選んで「Googleマップでナビを開く」を押すと、行先と現在位置がサブへ自動送信されます。移動中も10秒ごとに位置を送ります。</p>
+    <div id="pairStateArea"></div>
+    <button class="primary" style="width:100%" onclick="view='spots';render()">撮影地を選ぶ</button>
+    <button class="danger" style="width:100%;margin-top:8px" onclick="doUnpair()">ペアリングを解除</button>`;
+    renderPairState();pollPair();return;
+  }
+  $("#sheetBody").innerHTML=`<h2>2台使い</h2>${gasNote}
+  <p class="muted">メインはGoogleマップのナビ専用、サブは到着見込み・列車時間・余裕の表示専用にできます。最初に1回だけ6文字コードでペアリングします。</p>
+  <h3>この端末をサブにする</h3>
+  <button class="primary" style="width:100%" onclick="becomeSub()">ペアリングコードを発行する（6文字）</button>
+  <h3>この端末をメインにする</h3>
+  <p class="muted">サブ端末に出た6文字コードを入力してください。</p>
+  <div class="row"><input id="pairCode" placeholder="例：K7QX2M" maxlength="12" style="text-transform:uppercase;letter-spacing:.15em;font-weight:800">
+  <button class="primary" onclick="becomeMain()">連携する</button></div>
+  <p class="muted" id="pairMsg"></p>`;
+}
+async function becomeSub(){
+  try{const r=await api.createPairing();
+    pair={role:"sub",subToken:r.subToken,mainToken:"",code:r.code};LS.set("pair",pair);
+    pairState=null;render();toast("コードを発行しました");
+  }catch(e){toast("発行失敗："+e.message)}
+}
+async function becomeMain(){
+  const code=$("#pairCode").value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(code.length!==6){$("#pairMsg").textContent="6文字コードを入力してください。";return}
+  try{const r=await api.claimPairing(code);
+    pair={role:"main",mainToken:r.mainToken,subToken:"",code};LS.set("pair",pair);
+    startWatch();render();toast("ペアリングできました");
+    if(currentDest)maybePublish(true);
+  }catch(e){$("#pairMsg").textContent="連携できません："+e.message}
+}
+async function doUnpair(){
+  const token=pair.subToken||pair.mainToken;
+  try{if(token)await api.unpair(token)}catch(e){}
+  pair={role:"",mainToken:"",subToken:"",code:""};LS.set("pair",pair);pairState=null;render();
+}
+let etaCache={key:"",eta:null,at:0};
+async function renderPairState(){
+  const area=$("#pairStateArea");if(!area)return;
+  const st=pairState;
+  if(pair.role==="main"){
+    area.innerHTML=st&&st.found?`<p class="muted">サブ接続：${st.claimed?"接続済み":"待機中"}${currentDest?"・送信中の行先："+esc(currentDest.name):""}</p>`:"";
+    return;
+  }
+  if(!st||!st.found){area.innerHTML=`<p class="muted">接続を確認しています…</p>`;return}
+  if(!st.dest){area.innerHTML=`<p class="muted">ペアリング済み。メインで撮影地を選んでGoogleマップを開くと、ここに自動表示されます。</p>`;return}
+  const dest=st.dest;
+  let etaText="計算中…",marginText="--",trainText="--";
+  const from=(st.lat!=null)?{lat:st.lat,lng:st.lng}:null;
+  if(from){
+    const key=from.lat.toFixed(4)+","+dest.id+st.mode;
+    if(etaCache.key===key&&Date.now()-etaCache.at<30000){etaText=etaCache.etaText;etaCache.eta&&(marginText=etaCache.marginText,trainText=etaCache.trainText)}
+    else{
+      try{const r=await osrmRoute(from,dest,st.mode==="walking"?"walking":"driving");
+        const eta=new Date(Date.now()+r.duration*1000);
+        etaText=fmtClock(eta)+"（あと"+fmtDur(r.duration)+"）";
+        const nx=nextTrains(dest)[0];
+        if(nx){trainText=esc(nx.t.no)+" "+fmtClock(nx.tm.pass);
+          const margin=(nx.tm.pass-eta)/1000;
+          marginText=(margin>=0?"余裕 "+fmtDur(margin):"間に合わない "+fmtDur(-margin));
+        }
+        etaCache={key,eta,etaText,marginText,trainText,at:Date.now()};
+      }catch(e){etaText="直線距離 "+(hav(from,dest)/1000).toFixed(1)+"km"}
+    }
+  }else etaText="メインの位置待ち";
+  if(area.isConnected)area.innerHTML=`
+    <h3>行先：${esc(dest.name)}</h3>
+    <div class="kv"><div><span>到着見込み</span><b style="font-size:16px">${etaText}</b></div>
+    <div><span>次の列車</span><b style="font-size:16px">${trainText}</b></div>
+    <div><span>余裕</span><b style="font-size:16px;color:${marginText.includes("間に合わない")?"var(--red)":"var(--green)"}">${marginText}</b></div></div>
+    <p class="muted">メイン位置の最終更新：${st.updated?fmtClock(st.updated):"--"}・移動手段：${st.mode==="walking"?"徒歩":"車"}</p>
+    <button style="width:100%" id="pairDestBtn">撮影地の詳細とカウントダウンを見る</button>`;
+    const pb=$("#pairDestBtn");if(pb)pb.onclick=()=>selectSpot(dest.id,true);
+}
+function renderMapChoice(){
+  $("#sheetBody").innerHTML=`<h2>地図の種類</h2>
+  <label>地図サービス</label>
+  <div class="seg"><button class="${mapSource==="gsi"?"on":""}" onclick="setMapSource('gsi')">地理院地図</button>
+  <button class="${mapSource==="google"?"on":""}" onclick="setMapSource('google')">Googleマップ</button></div>
+  ${mapSource==="google"&&!EMBED_KEY?`<p class="muted">⚠️ Googleマップ表示にはEmbed APIキーが必要です（HTML先頭の EMBED_KEY に設定）。キー未設定のため地理院地図にフォールバックしています。ナビの主ボタンはキー無しでもGoogleマップで開けます。</p>`:""}
+  ${mapSource==="google"&&EMBED_KEY?`<p class="muted">Googleマップ表示中は撮影地ピン・太陽バッジは重なりません（地理院地図で表示されます）。</p>`:""}
+  <label>表示タイプ</label>
+  <div class="seg"><button class="${mapType==="roadmap"?"on":""}" onclick="setMapType('roadmap')">通常地図</button>
+  <button class="${mapType==="satellite"?"on":""}" onclick="setMapType('satellite')">航空写真</button></div>
+  <p class="muted">地理院地図は日本語表示で、拡大縮小・回転ができます。駅名の固定ラベルは重ねていません。</p>`;
+}
+function setMapSource(v){mapSource=v;LS.set("mapSource",v);applyMapChoice();render()}
+function setMapType(v){mapType=v;LS.set("mapType",v);applyMapChoice();render()}
+function renderSun(){
+  $("#btnSun").classList.add("on");
+  const s=selectedSpot();
+  const c=s||{lat:map.getCenter().lat,lng:map.getCenter().lng,name:"地図の中心"};
+  const shade=shadeUrl(c);
+  $("#sheetBody").innerHTML=`<h2>太陽の方向</h2>
+  <p class="muted">中心（${esc(c.name)}）の周り半径140px以内に、時刻ごとの太陽の方位をバッジで表示します。地図を回転しても方位は追従します。</p>
+  <div class="seg"><button class="${sunOn?"on":""}" onclick="setSun(true)">表示ON</button>
+  <button class="${!sunOn?"on":""}" onclick="setSun(false)">表示OFF</button></div>
+  <p class="muted"><span style="color:var(--red)">●</span> 夏至　<span style="color:var(--blue)">●</span> 冬至　<span style="color:var(--orange)">●</span> 指定日　<span style="color:var(--yellow)">●</span> 指定時刻</p>
+  <label>指定日（橙バッジ）</label><input type="date" id="sunDateIn" value="${esc(sunDate)}">
+  <label>指定日時（黄バッジ）</label><input type="datetime-local" id="sunTimeIn" value="${esc(sunTime)}">
+  <div class="row" style="margin-top:12px"><button class="primary" onclick="applySun()">反映する</button>
+  </div><a href="${shade}" target="_blank" rel="noopener"><button class="shadeBtn" style="margin-top:10px">🌤️ ShadeMapで影・日当たりを見る（地点・日時引き継ぎ）</button></a>
+  ${s?lightPanelHtml(s)+mountainHtml(s):`<p class="muted">撮影地を選ぶと、その地点の順光・逆光判定と山影の目安もここに表示されます。</p>`}`;
+  if(s)attachSpotPanels(s);
+}
+function setSun(v){sunOn=v;LS.set("sunOn",v);drawSun();render()}
+function applySun(){sunDate=$("#sunDateIn").value;sunTime=$("#sunTimeIn").value;LS.set("sunDate",sunDate);LS.set("sunTime",sunTime);sunOn=true;LS.set("sunOn",true);drawSun();render();toast("太陽バッジを更新しました")}
+
+/* ===== 行程プラン ===== */
+function savePlan(){LS.set("plan",plan)}
+function addToPlan(spotId){
+  plan.items.push({spotId,stayMin:15,trainId:""});savePlan();
+  view="plan";render();toast("行程プランに追加しました");
+}
+const routeCache=new Map();
+async function travelBetween(from,to,mode){
+  const key=[from.lat.toFixed(4),from.lng.toFixed(4),to.lat.toFixed(4),to.lng.toFixed(4),mode].join("|");
+  if(routeCache.has(key))return routeCache.get(key);
+  let r;
+  try{const route=await osrmRoute(from,to,mode);r={duration:route.duration,distance:route.distance,estimated:false}}
+  catch(e){
+    const dist=hav(from,to)*1.4;
+    r={duration:dist/(mode==="walking"?1.25:8.3),distance:dist,estimated:true};
+  }
+  routeCache.set(key,r);return r;
+}
+async function computePlan(){
+  const base=new Date(plan.date+"T12:00:00");
+  let cursor=parseTimeToday(plan.startTime,base)||new Date();
+  let prevPoint=(plan.fromCurrent&&myPos)?myPos:null;
+  const rows=[];
+  for(const item of plan.items){
+    const spot=spots.find(s=>s.id===item.spotId);
+    if(!spot){rows.push({item,spot:null});continue}
+    let travel=null,arrival=new Date(cursor);
+    if(prevPoint){
+      travel=await travelBetween(prevPoint,spot,plan.mode);
+      arrival=new Date(cursor.getTime()+travel.duration*1000);
+    }
+    let target=null,pass=null;
+    if(item.trainId){
+      target=trains.find(t=>t.id===item.trainId)||null;
+      if(target){const tm=trainTimes(target,spot,base);pass=tm?tm.pass:null}
+    }else{
+      const cands=trains.map(t=>({t,tm:trainTimes(t,spot,base)}))
+        .filter(x=>x.tm&&x.tm.pass&&x.tm.pass>=arrival).sort((a,b)=>a.tm.pass-b.tm.pass);
+      if(cands.length){target=cands[0].t;pass=cands[0].tm.pass}
+    }
+    const margin=pass?(pass-arrival)/1000:null;
+    let departure=new Date(arrival.getTime()+(+item.stayMin||0)*60000);
+    if(pass&&pass>arrival)departure=new Date(Math.max(departure.getTime(),pass.getTime()+120000));
+    rows.push({item,spot,travel,arrival,target,pass,margin,departure});
+    cursor=departure;prevPoint=spot;
+  }
+  return rows;
+}
+function renderPlan(){
+  $("#btnPlan").classList.add("on");
+  const sortedTrains=trains.slice().sort((a,b)=>a.dep.localeCompare(b.dep));
+  $("#sheetBody").innerHTML=`<h2>🗓 行程プラン</h2>
+  <p class="muted">撮影地を順番に回る計画です。移動時間（OSRM ${plan.mode==="walking"?"徒歩":"車"}）・到着予定・狙う列車の通過時刻を組み合わせ、間に合わない箇所を警告します。この端末に保存されます。</p>
+  <div class="row"><div><label>日付</label><input type="date" id="planDate" value="${esc(plan.date)}"></div>
+  <div><label>出発時刻</label><input type="time" id="planStart" value="${esc(plan.startTime)}"></div></div>
+  <label>移動手段</label>
+  <div class="seg"><button class="${plan.mode==="driving"?"on":""}" onclick="setPlanMode('driving')">🚗 車</button>
+  <button class="${plan.mode==="walking"?"on":""}" onclick="setPlanMode('walking')">🚶 徒歩</button></div>
+  <label>出発地</label>
+  <select id="planFrom"><option value="current" ${plan.fromCurrent?"selected":""}>現在地から出発</option>
+  <option value="first" ${!plan.fromCurrent?"selected":""}>最初の撮影地にこの時刻に到着</option></select>
+  ${plan.fromCurrent&&!myPos?`<p class="muted">現在地がまだ取れていないため、最初の撮影地への移動は計算に入っていません。</p>`:""}
+  <h3>回る撮影地（順番どおり）</h3>
+  ${plan.items.length?plan.items.map((item,i)=>{
+    const s=spots.find(x=>x.id===item.spotId);
+    return `<div class="planRow"><b>${i+1}. ${s?esc(s.name):"（削除された撮影地）"}</b>
+    <div class="row" style="margin-top:8px">
+      <button class="smallBtn" data-plan-up="${i}" ${i===0?"disabled":""}>↑ 上へ</button>
+      <button class="smallBtn" data-plan-down="${i}" ${i===plan.items.length-1?"disabled":""}>↓ 下へ</button>
+      <button class="smallBtn danger" data-plan-del="${i}">外す</button></div>
+    <div class="row"><div><label>滞在（分）</label><input type="number" min="0" max="300" value="${+item.stayMin||0}" data-plan-stay="${i}"></div>
+    <div><label>狙う列車</label><select data-plan-train="${i}"><option value="">自動（到着後の次列車）</option>
+    ${sortedTrains.map(t=>`<option value="${esc(t.id)}" ${item.trainId===t.id?"selected":""}>${esc(t.no)} ${esc(t.dep)}発</option>`).join("")}</select></div></div></div>`;
+  }).join(""):`<p class="muted">まだ撮影地が入っていません。下から追加してください。</p>`}
+  <div class="row"><select id="planAddSpot">${spots.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("")}</select>
+  <button class="primary" id="planAddBtn" ${spots.length?"":"disabled"}>＋ 追加</button></div>
+  ${spots.length?"":`<p class="muted">先に撮影地ピンを登録してください。</p>`}
+  <h3>計算結果</h3><div id="planResults"><p class="muted">計算中…</p></div>`;
+  $("#planDate").onchange=e=>{plan.date=e.target.value||todayStr();savePlan();render()};
+  $("#planStart").onchange=e=>{plan.startTime=e.target.value;savePlan();render()};
+  $("#planFrom").onchange=e=>{plan.fromCurrent=e.target.value==="current";savePlan();locateOnce().then(()=>render())};
+  const addBtn=$("#planAddBtn");
+  if(addBtn)addBtn.onclick=()=>{const id=$("#planAddSpot").value;if(id)addToPlan(id)};
+  document.querySelectorAll("[data-plan-up]").forEach(b=>b.onclick=()=>{const i=+b.dataset.planUp;[plan.items[i-1],plan.items[i]]=[plan.items[i],plan.items[i-1]];savePlan();render()});
+  document.querySelectorAll("[data-plan-down]").forEach(b=>b.onclick=()=>{const i=+b.dataset.planDown;[plan.items[i+1],plan.items[i]]=[plan.items[i],plan.items[i+1]];savePlan();render()});
+  document.querySelectorAll("[data-plan-del]").forEach(b=>b.onclick=()=>{plan.items.splice(+b.dataset.planDel,1);savePlan();render()});
+  document.querySelectorAll("[data-plan-stay]").forEach(inp=>inp.onchange=()=>{plan.items[+inp.dataset.planStay].stayMin=Math.max(0,+inp.value||0);savePlan();render()});
+  document.querySelectorAll("[data-plan-train]").forEach(sel=>sel.onchange=()=>{plan.items[+sel.dataset.planTrain].trainId=sel.value;savePlan();render()});
+  computePlan().then(rows=>{
+    const area=$("#planResults");if(!area||view!=="plan")return;
+    if(!rows.length){area.innerHTML=`<p class="muted">撮影地を追加すると、到着予定と列車通過時刻が表示されます。</p>`;return}
+    const late=rows.filter(r=>r.margin!=null&&r.margin<0);
+    area.innerHTML=(late.length?`<div class="alertBox cancel" style="margin-top:0"><b>❌ 間に合わない箇所が${late.length}件あります</b><p class="muted">出発を早める・順番を変える・狙う列車を変えてください。</p></div>`:"")+
+    rows.map((r,i)=>{
+      if(!r.spot)return `<div class="planRow late"><b>${i+1}. 削除された撮影地</b><p class="muted">上の「外す」で取り除いてください。</p></div>`;
+      const cls=r.margin==null?"warn":r.margin<0?"late":r.margin<600?"warn":"";
+      const verdict=!r.target?`<span class="ng">⚠️ 狙える列車がありません（時刻表を確認）</span>`:
+        !r.pass?`<span class="ng">⚠️ ${esc(r.target.no)} はこの撮影地を通らない／通過推定できません</span>`:
+        r.margin<0?`<span class="ng">❌ 間に合わない（通過の${fmtDur(-r.margin)}後に到着）</span>`:
+        r.margin<600?`<span style="color:var(--orange);font-weight:900">⚠️ 余裕わずか（${fmtDur(r.margin)}）</span>`:
+        `<span class="ok">✅ 間に合う（余裕 ${fmtDur(r.margin)}）</span>`;
+      return `<div class="planRow ${cls}"><b>${i+1}. ${esc(r.spot.name)}</b> ${r.pass?lightBadge(r.spot,r.pass):""}
+      <div class="muted" style="margin-top:4px">
+      ${r.travel?`移動 ${fmtDur(r.travel.duration)}（${plan.mode==="walking"?"徒歩":"車"}・${(r.travel.distance/1000).toFixed(1)}km${r.travel.estimated?"・直線概算":""}）→ `:""}
+      到着予定 <b style="color:var(--ink)">${fmtClock(r.arrival)}</b>
+      ${r.target&&r.pass?`／ 🚃 ${esc(r.target.no)} 通過 ${fmtClock(r.pass)}`:""}
+      ／ 出発予定 ${fmtClock(r.departure)}</div>
+      <div style="margin-top:4px">${verdict}</div></div>`;
+    }).join("")+`<p class="muted">通過時刻は時刻表からの推定で、遅延は反映されません。運行情報もあわせて確認してください。</p>`;
+  }).catch(e=>{
+    const area=$("#planResults");if(area)area.innerHTML=`<p class="muted">計算できませんでした：${esc(e.message)}</p>`;
+  });
+}
+function setPlanMode(m){plan.mode=m;savePlan();render()}
+
+/* ===== 自由メモ（5人共有） ===== */
+function memoSpotName(m){
+  const s=spots.find(x=>x.id===m.spotId);
+  return s?s.name:(m.spotName||"");
+}
+function memoItemHtml(m){
+  return `<div class="memoItem"><div class="muted">${esc(m.date||"")} ${memoSpotName(m)?"・📍 "+esc(memoSpotName(m)):""}・${esc(m.author||"名無し")}</div>
+  <p style="white-space:pre-wrap;margin:6px 0">${esc(m.body||"")}</p>
+  <div class="row"><button class="smallBtn" data-memo-edit="${esc(m.id)}">編集</button>
+  <button class="smallBtn danger" data-memo-del="${esc(m.id)}">削除</button></div></div>`;
+}
+function linkedMemosHtml(spot){
+  const list=memos.filter(m=>m.spotId===spot.id)
+    .sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.updated||0)-(a.updated||0));
+  return list.length?list.map(memoItemHtml).join(""):`<p class="muted">この撮影地に紐付いたメモはまだありません。</p>`;
+}
+function attachMemoButtons(){
+  document.querySelectorAll("[data-memo-edit]").forEach(b=>b.onclick=()=>{
+    const m=memos.find(x=>x.id===b.dataset.memoEdit);if(m)openMemoForm(m,m.spotId||"");
+  });
+  document.querySelectorAll("[data-memo-del]").forEach(b=>b.onclick=async()=>{
+    if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="本当に削除する（もう一度タップ）";return}
+    try{await api.deleteMemo(b.dataset.memoDel);memos=memos.filter(x=>x.id!==b.dataset.memoDel);render();toast("メモを削除しました")}
+    catch(e){toast("削除失敗："+e.message)}
+  });
+}
+function renderMemos(){
+  $("#btnMemos").classList.add("on");
+  const list=memos.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.updated||0)-(a.updated||0));
+  $("#sheetBody").innerHTML=`<h2>📝 メモ（${memos.length}件・5人共有）</h2>
+  <p class="muted">日付と撮影地を紐付けられる自由メモです。${GAS_URL?"GAS経由で5人で共有されます。":"⚠️ GAS未設定のため、この端末のlocalStorageだけに保存されます。GASを設定すると5人で共有できます。"}</p>
+  <button class="primary" style="width:100%" id="memoAddBtn">＋ メモを書く</button>
+  ${list.length?list.map(memoItemHtml).join(""):`<p class="muted">まだメモがありません。撮影条件・作例の感想・留置車両など自由にどうぞ。</p>`}`;
+  $("#memoAddBtn").onclick=()=>openMemoForm(null,selectedId||"");
+  attachMemoButtons();
+}
+function openMemoForm(memo,presetSpotId){
+  openModal(`<h2>${memo?"メモを編集":"メモを書く"}</h2>
+  <label>日付</label><input type="date" id="memoDate" value="${esc(memo?memo.date||todayStr():todayStr())}">
+  <label>撮影地（任意）</label><select id="memoSpot"><option value="">紐付けなし</option>
+  ${spots.map(s=>`<option value="${esc(s.id)}" ${s.id===((memo&&memo.spotId)||presetSpotId)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>
+  <label>メモ *</label><textarea id="memoBody" placeholder="例：影森に6102留置。70-200mmでちょうどいい。午前は順光">${esc(memo?memo.body||"":"")}</textarea>
+  <div class="row" style="margin-top:16px"><button onclick="closeModal()">キャンセル</button>
+  <button class="primary" id="memoSave">保存して共有</button></div>`);
+  $("#memoSave").onclick=async()=>{
+    const body=$("#memoBody").value.trim();if(!body){toast("メモ本文を入れてください");return}
+    const spotId=$("#memoSpot").value;
+    const spot=spots.find(s=>s.id===spotId);
+    const m={id:memo?memo.id:uid(),date:$("#memoDate").value||todayStr(),spotId,
+      spotName:spot?spot.name:"",body,author:member||"名無し",updated:Date.now()};
+    try{
+      const saved=await api.saveMemo(m);
+      const i=memos.findIndex(x=>x.id===m.id);
+      if(i>=0)memos[i]=saved||m;else memos.push(saved||m);
+      closeModal();render();toast("メモを保存しました");
+    }catch(e){toast("保存失敗："+e.message)}
+  };
+}
+
+const GAS_CODE=[
+"// 秩父撮影補助アプリ バックエンド（GAS + スプレッドシート）",
+"// 手順: スプレッドシートを作成 → 拡張機能 > Apps Script に貼り付け",
+"// プロジェクトの設定 > スクリプトプロパティに PASSWORD を設定",
+"// デプロイ > ウェブアプリ（実行: 自分 / アクセス: 全員）→ URLをHTML先頭のGAS_URLへ",
+"function doPost(e){",
+"  var lock=LockService.getScriptLock(); lock.waitLock(10000);",
+"  try{",
+"    var body=JSON.parse(e.postData.contents);",
+"    var pw=PropertiesService.getScriptProperties().getProperty('PASSWORD');",
+"    if(pw && body.password!==pw) return out({ok:false,error:'パスワードが違います'});",
+"    var ss=SpreadsheetApp.getActiveSpreadsheet();",
+"    var a=body.action;",
+"    if(a==='listSpots') return out({ok:true,spots:readJson(sheet(ss,'Spots'))});",
+"    if(a==='saveSpot'){ upsert(sheet(ss,'Spots'),body.spot); return out({ok:true,spot:body.spot}); }",
+"    if(a==='deleteSpot'){ removeRow(sheet(ss,'Spots'),body.id); return out({ok:true}); }",
+"    if(a==='listTrains') return out({ok:true,trains:readJson(sheet(ss,'Trains'))});",
+"    if(a==='saveTrains'){ writeJson(sheet(ss,'Trains'),body.trains||[]); return out({ok:true}); }",
+"    if(a==='listMemos') return out({ok:true,memos:readJson(sheet(ss,'Memos'))});",
+"    if(a==='saveMemo'){ upsert(sheet(ss,'Memos'),body.memo); return out({ok:true,memo:body.memo}); }",
+"    if(a==='deleteMemo'){ removeRow(sheet(ss,'Memos'),body.id); return out({ok:true}); }",
+"    if(a==='getAlerts') return out(getAlerts_());",
+"    var pairs=sheet(ss,'Pairs');",
+"    if(a==='createPairing'){",
+"      var code=''; var chars='ABCDEFGHJKMNPQRSTUVWXYZ23456789';",
+"      for(var i=0;i<6;i++) code+=chars.charAt(Math.floor(Math.random()*chars.length));",
+"      var subToken=Utilities.getUuid();",
+"      pairs.appendRow([code,subToken,'',0,'','','','driving',0]);",
+"      return out({ok:true,code:code,subToken:subToken}); }",
+"    var rows=pairs.getDataRange().getValues();",
+"    if(a==='claimPairing'){",
+"      for(var r=1;r<rows.length;r++) if(String(rows[r][0])===String(body.code).toUpperCase()){",
+"        var mainToken=Utilities.getUuid();",
+"        pairs.getRange(r+1,3).setValue(mainToken); pairs.getRange(r+1,4).setValue(1);",
+"        return out({ok:true,mainToken:mainToken}); }",
+"      return out({ok:false,error:'そのコードが見つかりません'}); }",
+"    if(a==='publishPair'){",
+"      for(var r2=1;r2<rows.length;r2++) if(rows[r2][2]===body.mainToken){",
+"        pairs.getRange(r2+1,5).setValue(JSON.stringify(body.dest||null));",
+"        pairs.getRange(r2+1,6).setValue(body.lat==null?'':body.lat);",
+"        pairs.getRange(r2+1,7).setValue(body.lng==null?'':body.lng);",
+"        pairs.getRange(r2+1,8).setValue(body.mode||'driving');",
+"        pairs.getRange(r2+1,9).setValue(Date.now());",
+"        return out({ok:true}); }",
+"      return out({ok:false,error:'ペアリングが切れています'}); }",
+"    if(a==='getPairState'){",
+"      var token=body.subToken||body.mainToken||body.token;",
+"      for(var r3=1;r3<rows.length;r3++) if(rows[r3][1]===token||rows[r3][2]===token){",
+"        return out({ok:true,found:true,claimed:!!rows[r3][3],",
+"          dest:rows[r3][4]?JSON.parse(rows[r3][4]):null,",
+"          lat:rows[r3][5]===''?null:Number(rows[r3][5]),",
+"          lng:rows[r3][6]===''?null:Number(rows[r3][6]),",
+"          mode:rows[r3][7]||'driving',updated:Number(rows[r3][8])||0}); }",
+"      return out({ok:true,found:false}); }",
+"    if(a==='unpair'){",
+"      var tk=body.subToken||body.mainToken||body.token;",
+"      for(var r4=rows.length-1;r4>=1;r4--) if(rows[r4][1]===tk||rows[r4][2]===tk) pairs.deleteRow(r4+1);",
+"      return out({ok:true}); }",
+"    return out({ok:false,error:'不明なaction: '+a});",
+"  }catch(err){ return out({ok:false,error:String(err)}); }",
+"  finally{ lock.releaseLock(); }",
+"}",
+"function getAlerts_(){",
+"  // 公式サイトの運行情報を取得し5分キャッシュ。失敗時は捏造せずエラーを返す。",
+"  var cache=CacheService.getScriptCache();",
+"  var hit=cache.get('alerts_v1'); if(hit) return JSON.parse(hit);",
+"  var url='https://www.chichibu-railway.co.jp/';",
+"  var res;",
+"  try{ res=UrlFetchApp.fetch(url,{muteHttpExceptions:true,followRedirects:true,headers:{'User-Agent':'Mozilla/5.0'}}); }",
+"  catch(e){ return {ok:false,error:'公式サイトを取得できませんでした'}; }",
+"  if(res.getResponseCode()!==200) return {ok:false,error:'公式サイトを取得できませんでした（HTTP '+res.getResponseCode()+'）'};",
+"  var text=res.getContentText('UTF-8')",
+"    .replace(/<script[\\s\\S]*?<\\/script>/gi,' ').replace(/<style[\\s\\S]*?<\\/style>/gi,' ')",
+"    .replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\\s+/g,' ');",
+"  var seg='',pos=0;",
+"  while(true){",
+"    var i=text.indexOf('運行情報',pos); if(i<0) break;",
+"    var cand=text.substring(i+4,i+504);",
+"    if(/平常|遅延|運休|見合わせ|遅れ/.test(cand)){ seg=cand; break; }",
+"    pos=i+4;",
+"  }",
+"  if(!seg) return {ok:false,error:'公式サイトで運行情報を見つけられませんでした'};",
+"  var kw=seg.search(/平常|遅延|運休|見合わせ|遅れ/);",
+"  var li=kw>0?seg.lastIndexOf('運行情報',kw):-1;",
+"  if(li>=0) seg=seg.substring(li+4);",
+"  var cut=seg.search(/お知らせ|ニュースリリース|列車を撮影される方へ/);",
+"  if(cut>20) seg=seg.substring(0,cut);",
+"  seg=seg.trim();",
+"  if(!seg) return {ok:false,error:'運行情報の本文を読み取れませんでした'};",
+"  var level='info';",
+"  if(/運休|運転見合わせ|見合わせています/.test(seg)) level='cancel';",
+"  else if(/遅延|遅れ|徐行|ダイヤが乱れ|運転再開/.test(seg)) level='delay';",
+"  else if(/平常/.test(seg)) level='normal';",
+"  var obj={ok:true,level:level,statusText:seg,",
+"    alerts:(level==='normal'?[]:[{level:level,title:'運行情報',body:seg,url:url}]),",
+"    fetchedAt:Date.now(),sourceUrl:url};",
+"  cache.put('alerts_v1',JSON.stringify(obj),300);",
+"  return obj;",
+"}",
+"function out(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }",
+"function sheet(ss,name){ var s=ss.getSheetByName(name); if(!s){ s=ss.insertSheet(name); s.appendRow(['id','json']); } return s; }",
+"function readJson(s){ var v=s.getDataRange().getValues(); var a=[];",
+"  for(var i=1;i<v.length;i++){ if(v[i][1]){ try{a.push(JSON.parse(v[i][1]));}catch(e){} } } return a; }",
+"function upsert(s,obj){ var v=s.getDataRange().getValues();",
+"  for(var i=1;i<v.length;i++) if(String(v[i][0])===String(obj.id)){ s.getRange(i+1,2).setValue(JSON.stringify(obj)); return; }",
+"  s.appendRow([obj.id,JSON.stringify(obj)]); }",
+"function removeRow(s,id){ var v=s.getDataRange().getValues();",
+"  for(var i=v.length-1;i>=1;i--) if(String(v[i][0])===String(id)) s.deleteRow(i+1); }",
+"function writeJson(s,arr){ s.clearContents(); s.appendRow(['id','json']);",
+"  arr.forEach(function(o){ s.appendRow([o.id||'',JSON.stringify(o)]); }); }"
+].join("\n");
+
+function renderSettings(){
+  $("#sheetBody").innerHTML=`<h2>設定・公開手順</h2>
+  <p class="muted">バックエンド：${GAS_URL?"GAS接続中（5人共有・2台連携が有効）":"未設定（この端末のlocalStorageのみ）"}</p>
+  <label>あなたの名前</label><input id="setName" value="${esc(member)}">
+  <label>共通パスワード（変更する場合）</label><input id="setPass" type="password" placeholder="空欄なら変更なし">
+  <button class="primary" style="width:100%;margin-top:12px" onclick="saveSettings()">保存</button>
+  <h3>独立版として公開する手順</h3>
+  <p class="muted">1. 下のボタンで単一HTMLを書き出し、GitHub Pagesに置く<br>
+  2. Googleスプレッドシートを作り、Apps Scriptに下のGASコードを貼る<br>
+  3. スクリプトプロパティに PASSWORD（共通パスワード）を設定<br>
+  4. ウェブアプリとしてデプロイ（アクセス：全員）し、URLをHTML先頭の <b>GAS_URL</b> に書く<br>
+  5. 5人全員が同じURLを開き、共通パスワードを入力</p>
+  <div class="row"><button class="primary" onclick="exportHtml()">単一HTMLを書き出す</button>
+  <button onclick="copyGas()">GASコードをコピー</button></div>
+  <pre>${esc(GAS_CODE)}</pre>
+  <h3>列車位置推定のパラメータ</h3>
+  <p class="muted">駅間時刻を台形速度プロファイル（加速→巡航→減速）で補間します。制限速度はカーブ・分岐器通過の目安です。</p>
+  <div class="row"><div><label>起動加速度 km/h/s</label><input id="pAccel" type="number" step="0.1" value="${trainParams.accel}"></div>
+  <div><label>減速度 km/h/s</label><input id="pDecel" type="number" step="0.1" value="${trainParams.decel}"></div></div>
+  <div class="row"><div><label>最高速度 km/h</label><input id="pVmax" type="number" value="${trainParams.vmax}"></div>
+  <div><label>制限速度 km/h</label><input id="pLimit" type="number" value="${trainParams.limit}"></div></div>
+  <button style="width:100%;margin-top:10px" onclick="saveTrainParams()">パラメータを保存</button>
+  <h3>データ</h3>
+  <div class="row"><button onclick="exportJson()">撮影地・時刻表をJSON書き出し</button>
+  <button onclick="document.getElementById('jsonFile').click()">JSON取り込み</button></div>
+  <input id="jsonFile" type="file" accept=".json" style="display:none">`;
+  $("#jsonFile").onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;
+    try{const j=JSON.parse(await f.text());
+      if(j.spots){spots=j.spots;for(const s of spots)await api.saveSpot(s)}
+      if(j.trains){trains=j.trains;await api.saveTrains(trains)}
+      if(j.memos){memos=j.memos;for(const m of memos)await api.saveMemo(m)}
+      drawPins();drawTrains();render();toast("取り込みました");
+    }catch(err){toast("取り込み失敗："+err.message)}
+  };
+}
+function saveTrainParams(){
+  trainParams={accel:+$("#pAccel").value||2,decel:+$("#pDecel").value||2.5,vmax:+$("#pVmax").value||85,limit:+$("#pLimit").value||45};
+  LS.set("trainParams",trainParams);drawTrains();toast("推定パラメータを保存しました");
+}
+async function saveSettings(){
+  member=$("#setName").value.trim();LS.set("member",member);
+  const p=$("#setPass").value;
+  if(p){
+    try{await verifyPassword(p);password=p;SS.set(p)}
+    catch(e){toast("パスワード変更失敗："+e.message);return}
+  }
+  toast("保存しました");render();
+}
+function exportHtml(){
+  const root=document.documentElement.cloneNode(true);
+  root.querySelector("body")?.classList.remove("authed");
+  root.querySelector("#gate")?.classList.add("show");
+  const gp=root.querySelector("#gatePass");if(gp)gp.removeAttribute("value");
+  const sp=root.querySelector("#setPass");if(sp)sp.removeAttribute("value");
+  download("index.html","<!doctype html>\n"+root.outerHTML,"text/html");
+  toast("index.htmlを書き出しました。GAS_URLを設定してGitHub Pagesへ");
+}
+function copyGas(){
+  if(navigator.clipboard)navigator.clipboard.writeText(GAS_CODE).then(()=>toast("GASコードをコピーしました"));
+  else toast("コピーできませんでした。下のコードを手で選択してください");
+}
+function exportJson(){download("chichibu-data.json",JSON.stringify({spots,trains,memos},null,2),"application/json")}
+
+/* ===== ナビゲーション・初期化 ===== */
+$("#btnSpots").onclick=()=>{view="spots";render()};
+$("#btnTrains").onclick=()=>{view="trains";render()};
+$("#btnAlerts").onclick=()=>{view="alerts";render();fetchAlerts()};
+$("#btnPlan").onclick=()=>{view="plan";locateOnce().then(()=>{if(view==="plan")render()});render()};
+$("#btnMemos").onclick=()=>{view="memos";render()};
+$("#btnPair").onclick=()=>{view="pair";render()};
+$("#btnSun").onclick=()=>{view="sun";render()};
+$("#btnSettings").onclick=()=>{view="settings";render()};
+$("#sheetHandle").onclick=()=>$("#sheet").classList.toggle("min");
+
+async function loadData(){
+  try{spots=await api.listSpots()}catch(e){spots=[];toast("撮影地の読み込み失敗："+e.message)}
+  try{trains=await api.listTrains()}catch(e){trains=[]}
+  try{memos=await api.listMemos()}catch(e){memos=[]}
+  if(!Array.isArray(spots))spots=[];if(!Array.isArray(trains))trains=[];if(!Array.isArray(memos))memos=[];
+  memos=memos.filter(m=>m&&m.id&&typeof m.body==="string");
+  spots=spots.filter(s=>s&&isFinite(+s.lat)&&isFinite(+s.lng)).map(s=>Object.assign({},s,{lat:+s.lat,lng:+s.lng,walkMin:isFinite(+s.walkMin)?+s.walkMin:null,aimAz:(s.aimAz!=null&&isFinite(+s.aimAz))?+s.aimAz:null,photo:safePhoto(s.photo)}));
+  drawPins();drawTrains();render();drawSun();
+}
+async function enter(){
+  authed=true;document.body.classList.add("authed");
+  $("#gate").classList.remove("show");
+  await loadData();locateOnce();startWatch();pollPair();fetchAlerts();
+}
+async function tryGate(candidate,fromSession){
+  const btn=$("#gateBtn"),msg=$("#gateMsg");
+  if(!candidate){msg.textContent="パスワードを入力してください。";return false}
+  btn.disabled=true;btn.textContent="照合中…";msg.textContent="";
+  try{
+    await verifyPassword(candidate);
+    password=candidate;SS.set(candidate);
+    member=$("#gateName").value.trim();LS.set("member",member);
+    await enter();return true;
+  }catch(e){
+    password="";authed=false;document.body.classList.remove("authed");
+    SS.clear();$("#gate").classList.add("show");
+    const wrong=String(e.gasError||e.message||"").includes("パスワード");
+    msg.textContent=wrong?"パスワードが違います。":("照合できませんでした："+e.message);
+    if(fromSession)$("#gatePass").value="";
+    return false;
+  }finally{btn.disabled=false;btn.textContent="はじめる"}
+}
+$("#gateBtn").onclick=()=>tryGate($("#gatePass").value,false);
+$("#gatePass").addEventListener("keydown",e=>{if(e.key==="Enter")tryGate($("#gatePass").value,false)});
+setInterval(()=>{if(authed)fetchAlerts()},300000);
+setInterval(()=>{
+  drawTrains();voiceTick();alarmTick();
+  const tn=$("#trainNow");if(tn)tn.innerHTML=trainNowHtml();
+  document.querySelectorAll("[data-count]").forEach(el=>{
+    const sec=(+el.dataset.count-Date.now())/1000;
+    el.textContent=sec>0?"あと"+fmtDur(sec):"通過中";
+  });
+},1000);
+$("#gateName").value=member;
+document.body.classList.remove("authed");$("#gate").classList.add("show");render();
+const sessionPassword=SS.get();
+if(sessionPassword)tryGate(sessionPassword,true);
+</script>
+</body>
+</html>
